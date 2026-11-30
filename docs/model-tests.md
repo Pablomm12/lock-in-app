@@ -84,3 +84,12 @@ this suite; reported write/validation failure must preserve the affected values.
 The test branch remains stacked on `Pablomm12/feat-native-app` until the
 coordinator retargets it. Final verification and the UI revision tested are
 recorded in the pull request.
+
+## Final verification
+
+On UI parent `ee8a36c55b50e9ac4860953a929811475994e03d`, `swift test` passes
+all 48 core tests and all 20 model tests. Both reset-failure regressions and both
+stale-success-notice regressions are green. The three test source files are
+unchanged from the 20-test run that still reproduced the stale notices; only
+the production UI dependency changed. `git diff --check` also passes. No iOS
+build or UI interaction coverage is claimed by these model tests.
