@@ -12,7 +12,7 @@
 
 `Apple/project.yml` generates the committed `Apple/LockIn.xcodeproj` with XcodeGen 2.48.0. Xcode 16 synchronized folders include newly added files under `Sources/LockInApp` in both targets without regeneration. The package manager discovers new core files. Keep platform-specific SwiftUI APIs behind `#if os(...)` / availability checks appropriate to macOS 14 and iOS 17. Do not fork source copies into Apple target directories.
 
-The targets use neutral bundle IDs (`org.lockin.app.mac`, `org.lockin.app.ios`) and contain no development team. CLI validation disables signing explicitly. The Mac app declares sandbox and user-selected read-only access; unsigned development runs do not prove signed sandbox behavior. No network, iCloud, widget, App Intent, notification, or Live Activity entitlement is added in this baseline.
+The targets use neutral bundle IDs (`org.lockin.app.mac`, `org.lockin.app.ios`) and contain no development team. CLI validation disables signing explicitly. The Mac app declares sandbox and user-selected file access. Read/write permission is needed for explicit JSON export through a save panel; it grants no blanket vault access. Import code must only read its selected source and never write it. Unsigned development runs do not prove signed sandbox behavior. No network, iCloud, widget, App Intent, notification, or Live Activity entitlement is added in this baseline.
 
 ## ADR 001 — Versioned atomic JSON for the first local loop
 
