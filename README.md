@@ -1,8 +1,12 @@
 # Lock In
 
-A native SwiftUI companion for sustainable career preparation: Agentic AI, Security, System Design, Go/Open Source, and Career. Plans use week numbers; old dates are context, never overdue judgments.
+A native SwiftUI companion for sustainable career preparation: Agentic AI, Security, System Design, Go/Open Source, and Career. Its Paper/Night pixel terminal uses monospaced readouts, original pixel graphics and segmented meters. Plans use week numbers; old dates are context, never overdue judgments.
 
-This is an early development baseline. The Apple delivery project currently opens the shared placeholder app. The core parser, storage, progress calculations, and focus timer are available; the daily practice UI is being integrated separately under [the contract](docs/CONTRACT.md). Passing platform builds verifies packaging, not completion of those flows. See the [ordered sprint plan](docs/SPRINTS.md) and [tester checklist](docs/TESTING.md).
+This is a local preview for daily testing. It implements the complete plan → focus → log → review loop, with automated lifecycle tests and Mac/iOS compilation checks. Interactive device acceptance is still pending; see the [tester checklist](docs/TESTING.md) for the evidence and remaining checks. Follow-up work is organized in [milestones](https://github.com/Pablomm12/lock-in-app/milestones) and the [ordered sprint plan](docs/SPRINTS.md).
+
+![Paper terminal Today screen with fictional starter tasks](docs/images/today.png)
+
+The image is an offscreen SwiftUI render with synthetic data, not evidence of an interactive device test. [View the Night appearance](docs/images/today-night.png).
 
 ## Run on Mac
 
@@ -34,7 +38,21 @@ The script builds the simulator app, reuses an available booted iPhone or boots 
 
 ## Local-first v1
 
-The first usable milestone is a local loop: import a Markdown file or pasted plan, choose a week, check off a task, record focused time, inspect progress, export local state, and retain it after restart. These are acceptance criteria until their implementation and manual checks land. The [synthetic sample](Apple/Examples/SyntheticPlan.md) is safe for demos and bug reports:
+Start in **Today → Import your plan**, or **Settings → Choose Markdown / Paste a plan**. Preview the recognized tasks, confirm import, and choose any numbered week. Old dates never lock tasks or impose an overdue status.
+
+- **Today:** five track meters, next task, weekly closing milestone, study target and focus timer.
+- **Plan:** week/track filters, local checkmarks and read-only imported completions.
+- **Progress:** XP, streak, seven-day activity chart and your study journal.
+- **Play:** manual League allowance and productive recovery.
+- **Settings:** Paper/Night appearance, Markdown import, targets/allowance, JSON export and confirmed local recovery.
+
+Focus supports 15/25/45/60-minute sessions with pause, resume and restart persistence. A finished timer counts only when explicitly logged, once. Manual study logs accept 1–480 minutes and an optional task/note. Checkmarks and logs are separate: each unique completed task earns 20 XP, and each valid study minute earns 1 XP. See [progress semantics](docs/domain.md).
+
+League play starts with a 3-hour allowance. At the limit, the app marks play locked until 3 new productive hours earn another window. Settings offer 3/4/5 hours once per local Monday-based week; changes after play starts wait for the next earned window. Recovery clips work to after the lock and counts overlapping periods once. This is manual accountability, not game-client detection or OS blocking. See [the play rules](docs/play-balance.md).
+
+[Preview the Play screen](docs/images/play.png). Manual logs are estimated work periods; focus recovery uses its saved timed segments, so delaying a completed session's Log action does not turn old work into new recovery.
+
+The [synthetic sample](Apple/Examples/SyntheticPlan.md) is safe for demos and bug reports:
 
 ```markdown
 ### W1 — Start small
@@ -45,7 +63,9 @@ The first usable milestone is a local loop: import a Markdown file or pasted pla
 - [ ] #career Draft a fictional project summary
 ```
 
-Imported files are read only; the app must never write into a vault. v1 uses versioned atomic local JSON, with no cloud account or external runtime dependency. Folder bookmark refresh, private GitHub import, Keychain credentials, SwiftData/CloudKit sync, widgets, notifications, App Intents, and Live Activities are future milestones, not bundled placeholder features. Local state is not yet a sync or backup service; export and retain a copy once that UI is available.
+Imported files are read only. This version reads a snapshot and never writes into a vault; reimport to refresh it. State and the focus timer use atomic local JSON files, with no cloud account or external runtime dependency. Export your state to keep a backup. JSON restore, bookmark refresh, private GitHub import, Keychain credentials, SwiftData/CloudKit sync, widgets, notifications, App Intents, Live Activities and opportunities tracking have explicit backlog issues.
+
+The Mac bundle and `swift run` may use different Application Support locations because the bundle is sandboxed. Use the same launch method when checking restart persistence. Exports contain plan text and study notes; keep personal exports private.
 
 ## Develop
 
@@ -60,3 +80,7 @@ scripts/generate-apple-project.sh
 Regeneration uses **XcodeGen 2.48.0** (`brew install xcodegen` if that version is available; otherwise install the [2.48.0 release](https://github.com/yonaskolb/XcodeGen/releases/tag/2.48.0)). Commit `Apple/project.yml` and the generated project together. Build logs stay under ignored `artifacts/apple/`; DerivedData stays ignored. The generator is a development tool, not an app dependency. See [contributing](CONTRIBUTING.md), [architecture and JSON ADR](docs/ARCHITECTURE.md), and [imported skill inventory](docs/SKILLS.md).
 
 Licensed under [MIT](LICENSE). Imported skill licenses remain in their own directories.
+
+## Development team memory
+
+The user manages six documented roles: coordinator/product, design/SwiftUI, core/Swift, data/reliability, quality and delivery. [Role memories and shared state](docs/team/README.md) let new chats load durable project context. For example: “Read AGENTS.md, docs/team/STATE.md and docs/team/DESIGN.md, then take the design role.” Verify current source/issues and update the role/state at handoff; these files do not imply hidden chat-history retention.

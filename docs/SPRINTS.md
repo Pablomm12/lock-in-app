@@ -4,7 +4,7 @@ This is a sequence of small tickets, not a calendar of overdue work. P0 targets 
 
 ## P0 — Tomorrow's reliable local loop
 
-The release gate is one repeatable session on Mac and iPhone Simulator: import a synthetic plan, choose a week, check off a task, log time, restart, and recover the same local progress. Until that gate passes, product flows remain under development even when packaging builds pass.
+The runtime acceptance gate is one repeatable session on Mac and iPhone Simulator: import a synthetic plan, choose a week, check off a task, log time, restart, and recover the same local progress. Until that gate passes, product flows remain under development even when packaging builds pass. A reviewed source preview may be tagged with this limitation stated explicitly; it is not a claim of completed runtime acceptance.
 
 | Order | Small ticket | Acceptance criteria |
 | --- | --- | --- |
@@ -18,11 +18,11 @@ The release gate is one repeatable session on Mac and iPhone Simulator: import a
 
 P0 excludes widgets and sync. A launchable placeholder is a delivery milestone, not acceptance of the practice loop.
 
-Tracking: [Apple delivery #2](https://github.com/Pablomm12/lock-in-app/issues/2), [core parser/progress #3](https://github.com/Pablomm12/lock-in-app/issues/3), [storage/timing #1](https://github.com/Pablomm12/lock-in-app/issues/1), and [local UI #4](https://github.com/Pablomm12/lock-in-app/issues/4). Core issues are implemented; UI acceptance remains a separate gate.
+Tracking: [Apple delivery #2](https://github.com/Pablomm12/lock-in-app/issues/2), [core parser/progress #3](https://github.com/Pablomm12/lock-in-app/issues/3), [storage/timing #1](https://github.com/Pablomm12/lock-in-app/issues/1), [local UI #4](https://github.com/Pablomm12/lock-in-app/issues/4), and [independent lifecycle tests #18](https://github.com/Pablomm12/lock-in-app/issues/18). Implementation and automated/build evidence are available in the preview; live interactive acceptance remains the release gate. Start with [the daily test guide](TRY-IT.md), then record manual results in a focused issue.
 
 ## P1 — Durable sources and sync design
 
-Start only after the local loop is reliable. Keep source access read only.
+Prioritize the local loop's reliability. Independent source, restore and design work may proceed while host-dependent acceptance in #22 waits; each feature retains its own tests, review and runtime/sandbox acceptance gates. Pending human/device acceptance does not freeze the development queue. Keep source access read only.
 
 | Order | Small ticket | Acceptance criteria |
 | --- | --- | --- |

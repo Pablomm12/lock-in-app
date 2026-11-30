@@ -2,6 +2,8 @@
 
 These files are persistent role memories. They let a new chat resume a role without relying on old conversation history; they do not create permanent autonomous processes or override the user's instructions. The user manages the team. The coordinator plans dependencies and integration.
 
+Main conversation: **Lock In — Team HQ**. Use the [manager guide](MANAGER.md) and [live status dashboard](https://github.com/Pablomm12/lock-in-app/issues/31) to see active work, quota stops, development next steps and human acceptance.
+
 Start a new chat with: **“Read AGENTS.md, docs/team/STATE.md and docs/team/DESIGN.md. Act as the design agent for issue #25.”** Substitute the relevant role and current issue.
 
 | Role | Memory | Responsibility |

@@ -1,5 +1,13 @@
 # Testing Lock In
 
+## Integrated preview evidence
+
+The native app, independent lifecycle tests, League balance and Paper/Night design are merged through [PR #30](https://github.com/Pablomm12/lock-in-app/pull/30). The integrated source passes **90 repository tests: 59 core and 31 app model tests**. They use disposable storage, injected time/calendar and synthetic data, covering import/progress, timer persistence/idempotency, corrupt-state preservation, reset/recovery failures, DST chart boundaries, weekly play settings, overlapping recovery, actual focus work segments and clock corrections. Original failing regressions were retained. Independent gameplay review also passed 19 private probes; those are separate evidence and are not counted as shipped repository tests.
+
+Both unsigned platform builds passed locally and in [integrated design CI](https://github.com/Pablomm12/lock-in-app/actions/runs/46469442871), whose log confirms all 90 tests. Synthetic Paper/Night renders were inspected across all destinations, sheets, Play states and narrow layouts; see [Today](images/today.png), [Night](images/today-night.png) and [Play](images/play.png). An isolated mounted Settings probe also verified the local-week allowance refresh without state-file writes. These macOS hosting checks do not establish iPhone runtime text scaling, native dialogs or VoiceOver speech.
+
+Live native automation was blocked by a locked Mac screen. iPhone Simulator runtime startup was blocked by the Xcode/CoreSimulator mismatch described below. Dialog confirmation/cancellation, keyboard/VoiceOver behavior, signed sandbox access, and actual iPhone layout/interaction remain manual acceptance work in [#22](https://github.com/Pablomm12/lock-in-app/issues/22). The preview is available for that testing; those flows are not claimed as verified.
+
 ## Automated checks
 
 From the repository root on a Mac with Xcode 16+ / Swift 6:
@@ -22,7 +30,7 @@ The generated project uses synchronized app folders; normal shared Swift source 
 
 ## Manual P0 acceptance
 
-Use a disposable synthetic plan and disposable app state. Do not test corruption against the only copy of real progress. Record commit, Xcode version, OS/device, result, and sanitized evidence for each check. The placeholder delivery baseline cannot pass the product checks below; run them after the parser, storage, and UI land.
+Use a disposable synthetic plan and disposable app state. Do not test corruption against the only copy of real progress. Record commit, Xcode version, OS/device, result, and sanitized evidence for each check. The preview implements the following flows; exercise them interactively before closing the release acceptance gate.
 
 | Flow | Steps | Pass condition |
 | --- | --- | --- |
@@ -41,12 +49,16 @@ Use a disposable synthetic plan and disposable app state. Do not test corruption
 | Future schema | Repeat with a valid JSON object carrying an unsupported schema version | Clear unsupported-version error; original file remains; no automatic destructive downgrade |
 | Save failure | Use an unwritable disposable storage location through `StateStore(url:)` in a test/debug harness | Visible/reported save failure; last good state survives; no false success message |
 | Responsive UI | Narrow/rescale Mac window; iPhone portrait/landscape; iPad split view when available; larger Dynamic Type, light/dark mode | Navigation/actions remain reachable, no clipped critical text, no required horizontal scroll; meaningful accessibility labels |
+| Terminal appearance | Switch Paper → Night → Paper in Settings, open sheets, then relaunch | Display choice persists and all screens/native controls remain legible; study data is unchanged |
+| League balance | Start/pause/relaunch; use a disposable clock-injected fixture for the allowance/recovery boundary; record new work in multiple tracks | At the limit play is marked locked; 3 new productive hours earn another window; overlapping/pre-lock work does not double-count or bank; generic progress reset retains the obligation |
+| Weekly allowance | Choose 3/4/5 hours before play and after a cycle starts; attempt another choice in the same Monday week; cross the week boundary in a fixture | One change per local Monday week survives relaunch; active-cycle changes queue for the next earned window; open Settings refreshes availability |
+| Focus recovery timing | Pause focus across a play lock; finish before the lock but log later; retry a failed focus log | Only actual post-lock timed segments qualify; paused/pre-lock time and delayed logging do not create recovery credit; each focus UUID logs once |
 
 For a simple source-integrity check, run `shasum -a 256` and `stat -f '%N %m %z'` on every fixture file before and after. Keep the comparison local; published evidence must not reveal a real vault path or note. A signed sandbox test is separately required for the macOS entitlement boundary because unsigned builds do not prove it.
 
-## Delivery evidence — 2026-11-30
+## Initial packaging evidence — 2026-11-30 (historical)
 
-The packaging baseline was checked with Xcode 27.2 (27B52), Swift 6 language mode, macOS SDK 27.2, and iOS Simulator SDK 27.2. After rebasing onto both merged core features, all **48 Swift Testing tests passed**, and both generic platform builds succeeded without signing. Both app binaries contain arm64 and x86_64 architectures. The unsigned Mac bundle also launched and remained running for a three-second process smoke check before termination; this is not visual UI acceptance. The shared app is currently the placeholder, so no import, completion, timer, restart, or responsive-product acceptance is claimed by this evidence.
+The initial packaging baseline was checked with Xcode 27.2 (27B52), Swift 6 language mode, macOS SDK 27.2, and iOS Simulator SDK 27.2. After rebasing onto both merged core features, all **48 Swift Testing tests passed**, and both generic platform builds succeeded without signing. Both app binaries contain arm64 and x86_64 architectures. The unsigned Mac bundle launched and remained running for a three-second process smoke check before termination. At that historical stage the app was a placeholder; that process check is not runtime evidence for the subsequent product UI.
 
 Simulator launch was attempted through `xcrun simctl list devices available` from both the task shell and an Orca terminal. Discovery stalled in Xcode's first-launch setup. The build diagnostics report installed CoreSimulator **1174.9.2**, while Xcode requires **1174.21.0**, and disable simulator device support. No simulator installation, launch, or UI acceptance is claimed; complete the host's Xcode/CoreSimulator setup before retrying. Generic iOS Simulator compilation still succeeded.
 
