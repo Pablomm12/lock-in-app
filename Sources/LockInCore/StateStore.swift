@@ -102,6 +102,8 @@ public struct StateStore: Sendable {
     }
 
     public static func validate(_ state: AppState) throws {
+        do { try OpportunityPipeline.validate(state.opportunities ?? []) }
+        catch { throw StateStoreError.invalidState("The career opportunities are invalid. \(error.localizedDescription)") }
         do { try state.playBalance?.validate() }
         catch { throw StateStoreError.invalidState("The play balance is invalid.") }
         guard state.schemaVersion == Self.schemaVersion else {

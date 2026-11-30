@@ -386,6 +386,69 @@ final class AppModel {
         } catch { report("Export could not be prepared", "Try again. \(error.localizedDescription)"); return nil }
     }
 
+    var opportunities: [CareerOpportunity] { state.opportunities ?? [] }
+    var opportunityActions: [CareerOpportunity] {
+        OpportunityPipeline.nextActions(opportunities, at: now(), calendar: calendar)
+    }
+
+    @discardableResult
+    func saveOpportunity(_ record: CareerOpportunity, isNew: Bool) -> Bool {
+        notice = nil
+        guard opportunityWriteAllowed() else { return false }
+        do {
+            try record.validate()
+            let exists = opportunities.contains { $0.id == record.id }
+            guard exists != isNew else {
+                throw OpportunityError.invalid("This opportunity changed. Reopen it before saving.")
+            }
+            var records = opportunities
+            if isNew { records.append(record) }
+            else if let index = records.firstIndex(where: { $0.id == record.id }) { records[index] = record }
+            try OpportunityPipeline.validate(records)
+            let saved = mutate { $0.opportunities = records }
+            if saved { notice = isNew ? "Opportunity saved." : "Opportunity updated." }
+            return saved
+        } catch {
+            report("Opportunity was not saved", error.localizedDescription)
+            return false
+        }
+    }
+
+    @discardableResult
+    func setOpportunityStage(id: UUID, stage: OpportunityStage) -> Bool {
+        guard var record = opportunities.first(where: { $0.id == id }) else {
+            report("Opportunity is unavailable", "Return to your opportunities and choose a current record.")
+            return false
+        }
+        record.stage = stage
+        return saveOpportunity(record, isNew: false)
+    }
+
+    /// UI calls this only after explicit confirmation; closing retains the record instead.
+    @discardableResult
+    func deleteOpportunity(id: UUID) -> Bool {
+        notice = nil
+        guard opportunityWriteAllowed() else { return false }
+        guard opportunities.contains(where: { $0.id == id }) else {
+            report("Opportunity is unavailable", "Return to your opportunities and choose a current record.")
+            return false
+        }
+        let saved = mutate { $0.opportunities?.removeAll { $0.id == id } }
+        if saved { notice = "Opportunity deleted." }
+        return saved
+    }
+
+    private func opportunityWriteAllowed() -> Bool {
+        guard !storageBlocked else { return blockedWrite() }
+        guard !expectsSavedState || FileManager.default.fileExists(atPath: storeURL.path) else {
+            storageBlocked = true
+            storageMessage = KnownStateError.missing.localizedDescription
+            report("Saved data is missing", storageMessage)
+            return false
+        }
+        return true
+    }
+
     var canRestoreBackup: Bool { !storageBlocked && !focus.hasStarted }
 
     func prepareRestore(fileURL: URL) {

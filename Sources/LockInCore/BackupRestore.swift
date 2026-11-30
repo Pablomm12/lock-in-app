@@ -39,6 +39,7 @@ public struct BackupRestoreSummary: Equatable, Sendable {
     public let weeks: [Int]
     public let selectedWeek: Int
     public let weeklyGoalMinutes: Int
+    public let opportunityCount: Int
 
     fileprivate init(_ state: AppState) {
         planTitle = state.plan.title
@@ -53,6 +54,7 @@ public struct BackupRestoreSummary: Equatable, Sendable {
         weeks = state.plan.weeks
         selectedWeek = state.selectedWeek
         weeklyGoalMinutes = state.weeklyGoalMinutes
+        opportunityCount = state.opportunities?.count ?? 0
     }
 }
 
@@ -82,7 +84,7 @@ public struct BackupRestorePreview: Sendable {
         let play = retainsLocalPlayBalance
             ? "Your exact local play ledger, allowance settings, weekly change history and cycle will be kept. Imported logs earn no play recovery."
             : "The backup's valid play ledger, if present, will be restored without crediting imported logs."
-        retentionDescription = "\(rollback) \(play) Focus timer data and the independent source connection will be kept."
+        retentionDescription = "\(rollback) Career opportunities, including closed records, are replaced by the backup; an older backup without opportunities clears the pipeline. \(play) Focus timer data and the independent source connection will be kept."
     }
 }
 
