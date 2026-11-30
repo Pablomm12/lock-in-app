@@ -22,10 +22,22 @@ struct AppIssue: Identifiable {
     let message: String
 }
 
+struct RestoreDraft: Identifiable {
+    let id = UUID()
+    let preview: BackupRestorePreview
+}
+
 private enum ResetError: LocalizedError {
     case restoreBackup
     var errorDescription: String? {
         "The prior study state was preserved in a .reset.backup file beside app storage because rollback could not finish. Restore that copy before retrying loading."
+    }
+}
+
+private enum KnownStateError: LocalizedError {
+    case missing
+    var errorDescription: String? {
+        "Previously saved study data is missing. Your displayed progress is kept. Restore file access or explicitly back up and recover; this is not a new installation."
     }
 }
 
@@ -61,6 +73,7 @@ final class AppModel {
     private(set) var storageBlocked = false
     private(set) var storageMessage = ""
     private(set) var notice: String?
+    private(set) var restoreDraft: RestoreDraft?
     private(set) var sourceConfigured = false
     private(set) var sourceMessage: String?
     private(set) var sourcePreview: LocalPlanPreview?
@@ -72,30 +85,35 @@ final class AppModel {
     @ObservationIgnored private let focusURL: URL
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let restoreEngine: BackupRestore
+    @ObservationIgnored private var expectsSavedState = false
     @ObservationIgnored private let sourceStore: LocalSourceStore
     @ObservationIgnored private let sourceAdapter: LocalPlanSource
     @ObservationIgnored private var sourceRecord: LocalSourceRecord?
 
     init(url: URL = StateStore.defaultURL, now: @escaping () -> Date = { .now }, calendar: Calendar = .current,
-         sourceURL: URL? = nil, sourceAdapter: LocalPlanSource = LocalPlanSource()) {
+         sourceURL: URL? = nil, sourceAdapter: LocalPlanSource = LocalPlanSource(),
+         restoreEngine: BackupRestore? = nil) {
         storeURL = url
         focusURL = url.deletingPathExtension().appendingPathExtension("focus.json")
         store = StateStore(url: url)
         self.now = now
         self.calendar = calendar
+        self.restoreEngine = restoreEngine ?? BackupRestore(storeURL: url)
         sourceStore = LocalSourceStore(url: sourceURL ?? url.deletingPathExtension().appendingPathExtension("source.json"))
         var protectedAdapter = sourceAdapter
         protectedAdapter.reservedURLs += [url, focusURL, sourceStore.url]
         self.sourceAdapter = protectedAdapter
         state = AppState(plan: .sample)
         do {
-            if let saved = try store.load() { state = saved }
+            if let saved = try store.load() { state = saved; expectsSavedState = true }
             if FileManager.default.fileExists(atPath: focusURL.path) {
                 let decoded = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
                 try validateFocus(decoded)
                 focus = decoded
             }
         } catch {
+            if error is StateStoreError { expectsSavedState = true }
             storageBlocked = true
             storageMessage = "Local data could not be read. Your files have been kept untouched. Retry after restoring access, or back them up and start fresh in Settings."
         }
@@ -139,7 +157,9 @@ final class AppModel {
         } catch { sourceFailed(error) }
     }
 
-    func cancelSourcePreview() { sourcePreview = nil }
+    func cancelSourcePreview(id: UUID? = nil) {
+        if id == nil || sourcePreview?.id == id { sourcePreview = nil }
+    }
 
     @discardableResult
     func applySourcePreview(id: UUID) -> Bool {
@@ -366,6 +386,80 @@ final class AppModel {
         } catch { report("Export could not be prepared", "Try again. \(error.localizedDescription)"); return nil }
     }
 
+    var canRestoreBackup: Bool { !storageBlocked && !focus.hasStarted }
+
+    func prepareRestore(fileURL: URL) {
+        notice = nil
+        restoreDraft = nil
+        guard restoreAllowed() else { return }
+        let scoped = fileURL.startAccessingSecurityScopedResource()
+        defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
+        do {
+            let preview = try restoreEngine.preview(fileURL: fileURL)
+            if preview.current != nil { expectsSavedState = true }
+            sourcePreview = nil
+            restoreDraft = RestoreDraft(preview: preview)
+        } catch { restoreFailed(error) }
+    }
+
+    func cancelRestorePreview(id: UUID? = nil) {
+        if id == nil || restoreDraft?.id == id { restoreDraft = nil }
+    }
+
+    @discardableResult
+    func confirmRestore(id: UUID) -> Bool {
+        notice = nil
+        guard let draft = restoreDraft, draft.id == id else {
+            report("Review a backup first", "This review is no longer current. Choose the backup again before restoring.")
+            return false
+        }
+        guard restoreAllowed() else { restoreDraft = nil; return false }
+        do {
+            // All state writers use this actor; no suspension between the guards and apply.
+            let receipt = try restoreEngine.apply(draft.preview, at: now())
+            state = receipt.state
+            expectsSavedState = true
+            restoreDraft = nil
+            sourcePreview = nil
+            issue = nil
+            notice = receipt.rollbackFileName.map { "Backup restored. Your previous study data is kept in \($0)." }
+                ?? "Backup restored. Your plan and study history are ready."
+            return true
+        } catch {
+            restoreDraft = nil
+            restoreFailed(error)
+            return false
+        }
+    }
+
+    private func restoreAllowed() -> Bool {
+        guard !storageBlocked else { _ = blockedWrite(); return false }
+        guard !expectsSavedState || FileManager.default.fileExists(atPath: storeURL.path) else {
+            storageBlocked = true
+            storageMessage = KnownStateError.missing.localizedDescription
+            report("Saved data is missing", storageMessage)
+            return false
+        }
+        guard !focus.hasStarted else {
+            report("Finish your focus session first", "Log completed focus and choose New session, or discard the current session before restoring. Your timer has not changed.")
+            return false
+        }
+        return true
+    }
+
+    private func restoreFailed(_ error: Error) {
+        notice = nil
+        let failure = error as? BackupRestoreError
+        switch failure {
+        case .existingStateUnavailable, .replacementFailed, .replacementUnverified:
+            expectsSavedState = true
+            storageBlocked = true
+            storageMessage = failure?.localizedDescription ?? "Retry loading local data before making changes."
+        default: break
+        }
+        report("Backup was not restored", failure?.localizedDescription ?? "The selected backup could not be restored. Your existing backups are kept.")
+    }
+
     func resetProgress() {
         guard !storageBlocked else { _ = blockedWrite(); return }
         var fresh = state
@@ -400,6 +494,7 @@ final class AppModel {
                 throw error
             }
             state = fresh
+            expectsSavedState = true
             focus = freshFocus
             notice = "Local study history reset. Your plan is ready for a fresh start."
         } catch {
@@ -410,19 +505,27 @@ final class AppModel {
     }
 
     func retryStorage() {
+        notice = nil
         do {
-            let loaded = try store.load() ?? AppState(plan: .sample)
+            let saved = try store.load()
+            if saved == nil, expectsSavedState { throw KnownStateError.missing }
+            let loaded = saved ?? AppState(plan: .sample)
             var loadedFocus = FocusRecord()
             if FileManager.default.fileExists(atPath: focusURL.path) {
                 loadedFocus = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
                 try validateFocus(loadedFocus)
             }
             state = loaded
+            expectsSavedState = saved != nil
             focus = loadedFocus
             storageBlocked = false
             storageMessage = ""
             notice = "Local data loaded successfully."
-        } catch { report("Local data is still unavailable", "Restore file access or use backup and recovery. \(error.localizedDescription)") }
+        } catch {
+            storageBlocked = true
+            storageMessage = "Restore file access or use explicit backup and recovery. \(error.localizedDescription)"
+            report("Local data is still unavailable", storageMessage)
+        }
     }
 
     /// Explicit recovery copies every existing local file before any removal.
@@ -442,6 +545,7 @@ final class AppModel {
             try store.save(fresh)
             try writeFocus(freshFocus)
             state = fresh
+            expectsSavedState = true
             focus = freshFocus
             storageBlocked = false
             storageMessage = ""
@@ -511,7 +615,7 @@ final class AppModel {
 
     @discardableResult private func save(_ next: AppState) -> Bool {
         guard !storageBlocked else { return blockedWrite() }
-        do { try store.save(next); state = next; return true }
+        do { try store.save(next); state = next; expectsSavedState = true; return true }
         catch {
             storageBlocked = true
             storageMessage = "Local data could not be saved. Changes are paused to protect your files. Restore storage space or access, then retry loading in Settings."

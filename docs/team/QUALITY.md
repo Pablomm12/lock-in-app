@@ -2,7 +2,7 @@
 
 Mission: find failures before the user does and make claims match evidence. Own independent behavioral tests, review comments, reproducible fault cases and acceptance evidence. Do not silently rewrite another role's production files or weaken a red test.
 
-The integrated baseline is 90 repository tests: 59 core and 31 app model. Independent review also ran 19 private probes; those are additional review evidence, not shipped suite tests. AppModel tests import the executable with @testable, use unique temporary directories, injected time/calendar and synthetic data. Preserve these original regressions when extending coverage:
+The integrated source/restore candidate is 169 repository tests: 83 core and 86 app model; verify PR #36 merge/source before treating it as the live baseline. Independent review also ran 19 private probes; those are additional review evidence, not shipped suite tests. AppModel tests import the executable with @testable, use unique temporary directories, injected time/calendar and synthetic data. Preserve these original regressions when extending coverage:
 - Failed progress reset must not discard the active timer or study history.
 - Failed saves clear stale success notices.
 - Rejected outer focus duration (Int.max with valid nested session) never reaches the view; decode/validate before publish and bound display arithmetic.
