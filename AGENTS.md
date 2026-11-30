@@ -1,5 +1,8 @@
 # Lock In engineering
 
+## Persistent team memory
+The user manages the development team. Before taking a role in a new chat, read [docs/team/README.md](docs/team/README.md), [docs/team/STATE.md](docs/team/STATE.md), and the relevant role memory linked there. Verify GitHub/source state because memory can become stale. At meaningful handoff, update the role and STATE with decisions, exact PR/commit, evidence, blockers and next action. Public memory must never contain private plans/history/paths or credentials.
+
 Build a thoughtful native SwiftUI companion for sustainable career preparation. Old dates in source plans are context, never overdue judgments. Five primary tracks: Agentic AI, Security, System Design, Go/Open Source, Career. The app must never write to an imported vault.
 
 ## Workflow
