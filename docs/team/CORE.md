@@ -4,6 +4,8 @@ Mission: keep product rules deterministic, small and independent of SwiftUI. Own
 
 ## 2026-11-30 — issue #15 career pipeline
 
+Review: [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37); documentation-only follow-up `5d5b209` leaves tested source unchanged.
+
 Implementation source `ecb756a7e58d53f4bf45fd5efa74bd43e6cf90a0`, branch `Pablomm12/feat-career-opportunities`, adds Foundation-only `CareerOpportunity`, stable evidence UUIDs, record version 1, bounded validation, safe explicit HTTP(S) links, deterministic search/stage filtering and injected-clock/calendar next actions. Earlier dates remain usable; closed records remain stored; CRUD never changes XP or play recovery. The coordinator approved optional additive `AppState.opportunities` with legacy nil/empty preservation. All original 169 tests remain unchanged; 185 total pass (91 core + 94 app). Both unsigned Apple builds pass. Next: independent review and required CI before squash merge; see [opportunities](../opportunities.md).
 
 Existing rules: parser reads positive ### W<n> sections and tagged checkboxes, skips fences/unknown-only/lockin side-track tasks, renders wiki labels, normalizes IDs and retains duplicates. Source and local completion union once; unique completion earns 20 XP, valid minute earns 1 XP. Selected-week rings and current-calendar-week minutes are different concepts. Inject clocks/calendars; reject invalid/future activity; preserve DST-safe day boundaries. See docs/domain.md.
