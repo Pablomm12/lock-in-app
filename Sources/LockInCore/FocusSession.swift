@@ -13,6 +13,8 @@ public struct FocusSession: Codable, Equatable, Sendable {
 
     /// Whether a countdown is scheduled. Use isFinished(at:) to check its deadline.
     public var isRunning: Bool { endDate != nil }
+    /// The scheduled boundary, retained until pause/reset. Used to record actual work segments.
+    public var scheduledEndDate: Date? { endDate }
 
     /// Starts or resumes. A running or completed session requires reset before restarting.
     public mutating func start(at date: Date = .now) {

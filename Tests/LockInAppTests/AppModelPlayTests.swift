@@ -5,6 +5,66 @@ import LockInCore
 
 @Suite @MainActor
 struct AppModelPlayTests {
+    @Test func delayedPreLockFocusCannotBeBankedAsNewRecovery() throws {
+        try withModelFixture { fixture in
+            let model = fixture.makeModel()
+            model.configureFocus(duration: 60)
+            model.toggleFocus()
+            fixture.clock.advance(3_600)
+            let completedAt = fixture.clock.date
+            model.togglePlay()
+            fixture.clock.advance(14_400)
+            let restored = fixture.makeModel()
+            restored.logFinishedFocus()
+            #expect(restored.playSnapshot.isLocked)
+            #expect(restored.playSnapshot.creditedSeconds == 0)
+            #expect(restored.state.checkIns.first?.date == completedAt)
+        }
+    }
+
+    @Test func focusPausedAcrossLockCreditsOnlyTheActualPostLockSegments() throws {
+        try withModelFixture { fixture in
+            let model = fixture.makeModel()
+            model.configureFocus(duration: 25)
+            model.toggleFocus()
+            fixture.clock.advance(600)
+            model.toggleFocus() // Ten minutes happened before the play window.
+            model.togglePlay()
+            fixture.clock.advance(10_800)
+            let restored = fixture.makeModel()
+            restored.toggleFocus()
+            fixture.clock.advance(900)
+            restored.logFinishedFocus()
+            #expect(restored.state.checkIns.first?.minutes == 25)
+            #expect(restored.playSnapshot.creditedSeconds == 900)
+            #expect(fixture.makeModel().playSnapshot.creditedSeconds == 900)
+        }
+    }
+
+    @Test func actualFocusSegmentsSurviveFailedLoggingAndCannotCreditTwice() throws {
+        try withModelFixture { fixture in
+            let model = fixture.makeModel()
+            model.togglePlay()
+            fixture.clock.advance(10_800)
+            model.configureFocus(duration: 60)
+            model.toggleFocus()
+            fixture.clock.advance(3_600)
+            let completedAt = fixture.clock.date
+            let valid = try Data(contentsOf: fixture.stateURL)
+            try Data("synthetic corruption".utf8).write(to: fixture.stateURL)
+            model.logFinishedFocus()
+            #expect(model.storageBlocked)
+            try valid.write(to: fixture.stateURL)
+            fixture.clock.advance(3_600)
+            model.retryStorage()
+            model.logFinishedFocus()
+            model.logFinishedFocus()
+            #expect(model.state.checkIns.count == 1)
+            #expect(model.state.checkIns.first?.date == completedAt)
+            #expect(model.playSnapshot.creditedSeconds == 3_600)
+        }
+    }
+
     @Test func playingPauseAndRelaunchRetainTheSameAllowance() throws {
         try withModelFixture { fixture in
             let model = fixture.makeModel()

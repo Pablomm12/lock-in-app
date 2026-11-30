@@ -38,6 +38,11 @@ struct FocusRecord: Codable, Equatable {
     var track = Track.agentic
     var taskID: String?
     var hasStarted = false
+    // Optional so pre-feature focus sidecars remain readable. Unknown historical
+    // timing is not automatically credited toward a future play recovery.
+    var productiveIntervals: [WorkInterval]?
+    var productiveStartedAt: Date?
+    var productiveDeadline: Date?
 
     // Keep rendering bounded even if a future code path receives rejected data.
     var displayDuration: Int { Self.durations.contains(duration) ? duration : 25 }
@@ -186,8 +191,17 @@ final class AppModel {
     func toggleFocus() {
         guard !focusWasLogged, !focus.session.isFinished(at: now()) else { return }
         var next = focus
-        if next.session.isRunning { next.session.pause(at: now()) }
-        else { next.session.start(at: now()); next.hasStarted = true }
+        let date = now()
+        if next.session.isRunning {
+            closeProductiveInterval(&next, at: date)
+            next.session.pause(at: date)
+        } else {
+            if next.productiveIntervals == nil { next.productiveIntervals = [] }
+            next.session.start(at: date)
+            next.hasStarted = true
+            next.productiveStartedAt = date
+            next.productiveDeadline = next.session.scheduledEndDate
+        }
         saveFocus(next)
     }
 
@@ -203,12 +217,18 @@ final class AppModel {
     func logFinishedFocus() {
         guard focus.hasStarted, focus.session.isFinished(at: now()), !focusWasLogged else { return }
         var ended = focus
+        closeProductiveInterval(&ended, at: now())
         ended.session.pause(at: now())
         guard saveFocus(ended) else { return }
-        let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: now(), minutes: focus.duration, note: "Focus session")
+        let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: ended.productiveIntervals?.last?.end ?? now(), minutes: focus.duration, note: "Focus session")
         if mutate({ state in
             state.checkIns.append(checkIn)
-            creditPlayRecovery(for: checkIn, in: &state)
+            if var balance = state.playBalance {
+                for interval in ended.productiveIntervals ?? [] {
+                    try? balance.creditWork(from: interval.start, to: interval.end, now: now())
+                }
+                state.playBalance = balance
+            }
         }) { notice = "Session logged. Take a breath; you earned a break." }
     }
 
@@ -419,6 +439,33 @@ final class AppModel {
         guard FocusRecord.durations.contains(record.duration),
               reset.remainingSeconds(at: now()) == record.duration * 60,
               record.hasStarted || !record.session.isRunning else { throw CocoaError(.fileReadCorruptFile) }
+        var previousEnd: Date?
+        var seconds: TimeInterval = 0
+        for interval in record.productiveIntervals ?? [] {
+            guard interval.start.timeIntervalSinceReferenceDate.isFinite, interval.end.timeIntervalSinceReferenceDate.isFinite,
+                  interval.end > interval.start, previousEnd.map({ interval.start >= $0 }) ?? true else { throw CocoaError(.fileReadCorruptFile) }
+            seconds += interval.end.timeIntervalSince(interval.start)
+            previousEnd = interval.end
+        }
+        if let start = record.productiveStartedAt, let deadline = record.productiveDeadline {
+            guard start.timeIntervalSinceReferenceDate.isFinite, deadline.timeIntervalSinceReferenceDate.isFinite,
+                  deadline > start, record.session.isRunning,
+                  previousEnd.map({ start >= $0 }) ?? true else { throw CocoaError(.fileReadCorruptFile) }
+            seconds += deadline.timeIntervalSince(start)
+        } else if record.productiveStartedAt != nil || record.productiveDeadline != nil { throw CocoaError(.fileReadCorruptFile) }
+        guard seconds.isFinite, seconds <= Double(record.duration * 60) + 0.001 else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    private func closeProductiveInterval(_ record: inout FocusRecord, at date: Date) {
+        if let start = record.productiveStartedAt, let deadline = record.productiveDeadline {
+            let end = min(date, deadline)
+            if end > start {
+                if record.productiveIntervals == nil { record.productiveIntervals = [] }
+                record.productiveIntervals?.append(WorkInterval(start: start, end: end))
+            }
+        }
+        record.productiveStartedAt = nil
+        record.productiveDeadline = nil
     }
 
     private func blockedWrite() -> Bool {
