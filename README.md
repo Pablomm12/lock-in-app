@@ -4,9 +4,9 @@ A native SwiftUI companion for sustainable career preparation: Agentic AI, Secur
 
 This is a local preview for daily testing. It implements the complete plan → focus → log → review loop, with automated lifecycle tests and Mac/iOS compilation checks. Interactive device acceptance is still pending; see the [tester checklist](docs/TESTING.md) for the evidence and remaining checks. Follow-up work is organized in [milestones](https://github.com/Pablomm12/lock-in-app/milestones) and the [ordered sprint plan](docs/SPRINTS.md).
 
-![Today screen with fictional starter tasks](docs/images/today.png)
+![Paper terminal Today screen with fictional starter tasks](docs/images/today.png)
 
-The image is an offscreen SwiftUI render with synthetic data, not evidence of an interactive device test.
+The image is an offscreen SwiftUI render with synthetic data, not evidence of an interactive device test. [View the Night appearance](docs/images/today-night.png).
 
 ## Run on Mac
 
