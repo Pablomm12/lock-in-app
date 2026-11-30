@@ -13,6 +13,7 @@ Settings → Your display offers **Paper** and **Night**, with Paper as the init
 | Raised control | `#E3DCC8` | `#252A26` |
 | Primary text | `#292D25` | `#F1EEDC` |
 | Accent | `#394A30` | `#D2E5A0` |
+| Recovery status | `#825326` | `#EAC18B` |
 | Secondary text | `#62644F` | `#A6AD9E` |
 | Rule / border | `#A39F88` | `#586052` |
 
@@ -22,7 +23,7 @@ Track colors have separate Paper/Night values. Names, symbols and numeric task c
 
 - `Surface`: a square panel with a one-point border and 20-point content inset.
 - `PageHeading`, `Eyebrow`, `TerminalSectionHeader`: semantic monospaced text hierarchy with wrapping section metadata.
-- `PixelGlyph`: original 15 × 15 sprout, focus, flag and check motifs drawn in Canvas, snapped to the local display scale. These are decorative and hidden from accessibility.
+- `PixelGlyph`: original 15 × 15 sprout, focus, flag, check, controller and lock motifs drawn in Canvas, snapped to the local display scale. These are decorative and hidden from accessibility.
 - `DottedRule`: a static Canvas separator.
 - `SegmentedMeter`: a bounded read-only display. Its containing view supplies the exact value and accessibility description; the cells are hidden from accessibility.
 - `TrackBadge`, `MetricTile`, `PrimaryButtonStyle`, `QuietButtonStyle`: shared tokens and action emphasis.
@@ -30,9 +31,22 @@ Track colors have separate Paper/Night values. Names, symbols and numeric task c
 
 Today uses actual selected-week task counts and current calendar-week study minutes. The focus display uses the existing deadline-based timer and its smallest `TimelineView` subtree; its pixels do not animate. Progress keeps the native Charts data and accessible labels, with square bars and dotted grid lines. Settings, manual logs and the import editor share the appearance. There is no boot delay, flashing, scanline effect or required motion.
 
-The next Play destination can reuse these components without adding a second theme system. Navigation still derives its labels and order from `AppPage.allCases`; adding a destination requires the model case and one destination switch entry. Gameplay state and allowance controls are a separate feature.
+Play uses the same panels, semantic text, original controller/lock pixels and segmented readouts. Ready and running states show remaining allowance; locked states show remaining productive recovery, exact recorded minutes and the action to choose a task. Wide layouts place the rules beside the timer; narrow and accessibility-category layouts stack them. The countdown retains its spoken hours/minutes/seconds value. Native allowance choices in Settings distinguish the active limit from a queued choice.
 
-## Validation — 2026-11-30
+The visual integration retains the separate [League feature's rules](play-balance.md): a default three-hour play window; three new productive hours after a lock to earn the next window; no prebanking or extra recovery carryover; overlapping work counted once; actual focus-work segments and estimated manual logs. Allowance changes remain limited to once per Monday-to-Sunday local week and queue after play has started. Generic progress reset retains League balance. These policies stay in the parent model and core code.
+
+The allowance row has its own 60-second `TimelineView` so availability can update on an open Settings screen after the local week changes. It reads the existing injected model clock/calendar and does not mutate policy or storage. Play's one-second projection remains read-only; static rules are a separate view. Navigation retains the Play destination, and Settings retains both appearance and allowance controls.
+
+## Integrated Play validation — 2026-11-30
+
+- Stacked on the League parent in PR #29; PR #30 contains only the design changes and targets `feat/play-balance`. The original visual commit is retained with a separate follow-up commit for Play styling.
+- `swift test`: all 88 tests pass (59 core, 29 app lifecycle/recovery). The child changes no models, core code, tests, package or workflows.
+- `scripts/build-apple.sh all`: unsigned macOS and generic iOS Simulator builds pass with Xcode 27.2 / Swift 6.
+- An isolated synthetic `NSHostingView` harness creates 28 additional app screenshots in ignored `artifacts/play-terminal-offscreen/`: Paper/Night ready, running, newly locked and partially recovered Play at 1080 and 350 points; Settings with both theme and allowance at those widths, with a change available or already queued; a 1240-point Play shell; and 350-point accessibility-category Play. No real study/game history is loaded.
+- The synthetic states assert 3:00:00 ready allowance, 2:22:48 running allowance with a queued four-hour window, and 75 / 180 productive minutes with 1:45:00 recovery remaining and a queued five-hour window. Exact numeric/spoken values and all model actions are preserved.
+- A live offscreen probe keeps the same Settings row mounted while its non-observable injected clock crosses local Sunday → Monday. After a minute refresh, the row shows renewed availability and the saved state bytes are unchanged. Before/after screenshots and the harness are retained with the synthetic artifacts.
+
+## Initial four-screen validation — 2026-11-30
 
 - `swift test`: all 70 existing tests pass (48 core, 22 app lifecycle/recovery). No domain or persistence behavior changed.
 - `scripts/build-apple.sh all`: unsigned macOS and generic iOS Simulator builds pass with Xcode 27.2, Swift 6, macOS 14 / iOS 17 deployment targets.
