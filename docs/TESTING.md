@@ -1,5 +1,13 @@
 # Testing Lock In
 
+## Integrated preview evidence
+
+The native UI is implemented in [PR #17](https://github.com/Pablomm12/lock-in-app/pull/17); independent lifecycle regressions are in [PR #19](https://github.com/Pablomm12/lock-in-app/pull/19). Local validation of UI commit `ee8a36c` with the independent test branch passes **68 Swift Testing tests: 48 core and 20 app model tests**. Those tests use disposable storage, an injected clock/calendar and synthetic data. They cover import/completion/logging, timer restart and one-time logging, rejected-save preservation, both reset failure directions, retry, export and exact-byte backup recovery. The original failing regressions were retained while production fixes were made.
+
+Both final UI platform builds passed locally and in [CI](https://github.com/Pablomm12/lock-in-app/actions/runs/46370646417). Synthetic offscreen SwiftUI renders were inspected at wide and narrow widths; the [Today image](images/today.png) is one of those renders. These are macOS layout renders, not iPhone Dynamic Type or native interaction tests.
+
+Live native automation was blocked by a locked Mac screen. iPhone Simulator runtime startup was blocked by the Xcode/CoreSimulator mismatch described below. Dialog confirmation/cancellation, keyboard/VoiceOver behavior, signed sandbox access, and actual iPhone layout/interaction remain manual acceptance work. The preview is available for that testing; those flows are not claimed as verified.
+
 ## Automated checks
 
 From the repository root on a Mac with Xcode 16+ / Swift 6:
@@ -22,7 +30,7 @@ The generated project uses synchronized app folders; normal shared Swift source 
 
 ## Manual P0 acceptance
 
-Use a disposable synthetic plan and disposable app state. Do not test corruption against the only copy of real progress. Record commit, Xcode version, OS/device, result, and sanitized evidence for each check. The placeholder delivery baseline cannot pass the product checks below; run them after the parser, storage, and UI land.
+Use a disposable synthetic plan and disposable app state. Do not test corruption against the only copy of real progress. Record commit, Xcode version, OS/device, result, and sanitized evidence for each check. The preview implements the following flows; exercise them interactively before closing the release acceptance gate.
 
 | Flow | Steps | Pass condition |
 | --- | --- | --- |
@@ -44,7 +52,7 @@ Use a disposable synthetic plan and disposable app state. Do not test corruption
 
 For a simple source-integrity check, run `shasum -a 256` and `stat -f '%N %m %z'` on every fixture file before and after. Keep the comparison local; published evidence must not reveal a real vault path or note. A signed sandbox test is separately required for the macOS entitlement boundary because unsigned builds do not prove it.
 
-## Delivery evidence — 2026-11-30
+## Initial packaging evidence — 2026-11-30 (historical)
 
 The packaging baseline was checked with Xcode 27.2 (27B52), Swift 6 language mode, macOS SDK 27.2, and iOS Simulator SDK 27.2. After rebasing onto both merged core features, all **48 Swift Testing tests passed**, and both generic platform builds succeeded without signing. Both app binaries contain arm64 and x86_64 architectures. The unsigned Mac bundle also launched and remained running for a three-second process smoke check before termination; this is not visual UI acceptance. The shared app is currently the placeholder, so no import, completion, timer, restart, or responsive-product acceptance is claimed by this evidence.
 

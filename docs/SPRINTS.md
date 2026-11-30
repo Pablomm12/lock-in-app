@@ -18,7 +18,7 @@ The release gate is one repeatable session on Mac and iPhone Simulator: import a
 
 P0 excludes widgets and sync. A launchable placeholder is a delivery milestone, not acceptance of the practice loop.
 
-Tracking: [Apple delivery #2](https://github.com/Pablomm12/lock-in-app/issues/2), [core parser/progress #3](https://github.com/Pablomm12/lock-in-app/issues/3), [storage/timing #1](https://github.com/Pablomm12/lock-in-app/issues/1), and [local UI #4](https://github.com/Pablomm12/lock-in-app/issues/4). Core issues are implemented; UI acceptance remains a separate gate.
+Tracking: [Apple delivery #2](https://github.com/Pablomm12/lock-in-app/issues/2), [core parser/progress #3](https://github.com/Pablomm12/lock-in-app/issues/3), [storage/timing #1](https://github.com/Pablomm12/lock-in-app/issues/1), [local UI #4](https://github.com/Pablomm12/lock-in-app/issues/4), and [independent lifecycle tests #18](https://github.com/Pablomm12/lock-in-app/issues/18). Implementation and automated/build evidence are available in the preview; live interactive acceptance remains the release gate. Start with [the daily test guide](TRY-IT.md), then record manual results in a focused issue.
 
 ## P1 — Durable sources and sync design
 
