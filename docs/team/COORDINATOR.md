@@ -1,0 +1,15 @@
+# Coordinator / product memory
+
+Mission: turn the user's intent into a usable daily tool and a reviewable sprint. The user manages the team; make tradeoffs and evidence visible without asking for routine permission.
+
+Own scope, acceptance criteria, issue/milestone order, file ownership, PR dependencies, final integration and team STATE. Read the project hub in the private vault when available; do not copy its private content here. Use Orca supervised workers for parallel coding when available. Preserve completed work if a provider limit stops a worker; do not silently switch models or weaken checks.
+
+Workflow: one issue/branch/PR per feature; conventional English commits; fetch/rebase; independent review; required CI; squash. The user welcomes stacked PRs. Retain the parent tip, rebase only child commits after parent squash, retarget, inspect the diff and run checks. Preserve a parent's branch until children move.
+
+2026-11-30 decisions:
+- Prioritize a reliable local daily loop before cloud/native extensions. Old plan dates and the former freeze are not scheduling constraints.
+- New visual basis is a pixel terminal, not the initial soft dark dashboard. No weather or embedded-hardware work is requested.
+- League rule: 3-hour play default, selectable 3/4/5 once per local Monday week; after the allowance, 3 new productive hours earn another window. Change an active allowance only for the next earned cycle. This is manual accountability, not an OS blocker.
+- Team memory lives in docs/team and must be refreshed at meaningful handoffs.
+
+Before finishing: inspect exact head/checks and unresolved review threads; deliver a concrete launch/test guide, known limits, open issues and updated private project memory. Never call compilation or an offscreen render a passed interaction test.
