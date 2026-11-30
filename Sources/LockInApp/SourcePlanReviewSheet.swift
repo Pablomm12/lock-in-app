@@ -36,7 +36,7 @@ struct SourcePlanReviewSheet: View {
             .background(Palette.background)
             .navigationTitle(preview.isNewConnection ? "Review connection" : "Review refresh")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancelSourcePreview(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancelSourcePreview(id: preview.id); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(preview.isNewConnection ? "Connect and apply…" : "Apply snapshot…") { confirmingApply = true }
                         .disabled(model.storageBlocked || model.sourcePreview?.id != preview.id)

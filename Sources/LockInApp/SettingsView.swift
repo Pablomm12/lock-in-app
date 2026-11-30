@@ -2,12 +2,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 import LockInCore
 
-private struct ImportDraft: Identifiable {
+struct ImportDraft: Identifiable {
     let id = UUID()
     let markdown: String
 }
 
-private enum SettingsReview: Identifiable {
+enum SettingsReview: Identifiable {
     case plan(ImportDraft), source(LocalPlanPreview), restore(RestoreDraft)
     var id: UUID {
         switch self {
@@ -112,16 +112,22 @@ struct SettingsView: View {
         } message: { Text("This removes only the private saved file connection. Your imported plan, checkmarks, study history and League balance are kept. The source file stays untouched.") }
     }
 
-    private var reviewBinding: Binding<SettingsReview?> {
-        Binding(get: {
-            if let restore = model.restoreDraft { return .restore(restore) }
-            if let source = model.sourcePreview { return .source(source) }
-            return draft.map(SettingsReview.plan)
-        }, set: { review in
+    // Capture the presentation identity for this render. A delayed dismissal from
+    // an older sheet must never clear a newly prepared review or another route.
+    // Internal visibility lets regression tests exercise the binding used by .sheet.
+    var reviewBinding: Binding<SettingsReview?> {
+        let presented: SettingsReview?
+        if let restore = model.restoreDraft { presented = .restore(restore) }
+        else if let source = model.sourcePreview { presented = .source(source) }
+        else { presented = draft.map(SettingsReview.plan) }
+        return Binding(get: { presented }, set: { review in
             if review == nil {
-                draft = nil
-                model.cancelRestorePreview()
-                model.cancelSourcePreview()
+                switch presented {
+                case let .plan(old): if draft?.id == old.id { draft = nil }
+                case let .source(old): model.cancelSourcePreview(id: old.id)
+                case let .restore(old): model.cancelRestorePreview(id: old.id)
+                case nil: break
+                }
             }
         })
     }

@@ -25,6 +25,53 @@ struct AppModelRestoreTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func missingKnownDataCannotDropPlayOrWeeklyLimits(seeded: Bool) throws {
+        try withModelFixture { f in
+            if seeded { try f.seed() }
+            let model = f.makeModel()
+            model.changePlayAllowance(240)
+            model.togglePlay()
+            f.clock.advance(4 * 60 * 60)
+            model.togglePlay()
+            let state = model.state
+            #expect(state.playBalance?.isLocked == true)
+            #expect(!model.canChangePlayAllowance)
+            try FileManager.default.removeItem(at: f.stateURL)
+            model.prepareRestore(fileURL: try backup(AppState(plan: .sample), in: f))
+            #expect(model.restoreDraft == nil)
+            #expect(model.storageBlocked)
+            #expect(model.state == state)
+            model.retryStorage()
+            #expect(model.storageBlocked)
+            #expect(model.state == state)
+            #expect(model.notice == nil)
+            #expect(!model.canChangePlayAllowance)
+        }
+    }
+
+    @Test func disappearedUnverifiedReplacementCannotBecomeAFirstLaunchOnRetry() throws {
+        try withModelFixture { f in
+            var state = f.syntheticState()
+            var play = PlayBalance()
+            try play.changeAllowance(to: 240, at: f.clock.date, calendar: f.calendar)
+            try play.start(at: f.clock.date.addingTimeInterval(-4 * 60 * 60))
+            try play.pause(at: f.clock.date)
+            state.playBalance = play
+            try f.seed(state)
+            let engine = BackupRestore(storeURL: f.stateURL, files: DisappearingRestoreWrite())
+            let model = AppModel(url: f.stateURL, now: { f.clock.date }, calendar: f.calendar, restoreEngine: engine)
+            model.prepareRestore(fileURL: try backup(AppState(plan: .sample), in: f))
+            #expect(!model.confirmRestore(id: try #require(model.restoreDraft?.id)))
+            #expect(model.storageBlocked)
+            model.retryStorage()
+            #expect(model.storageBlocked)
+            #expect(model.state == state)
+            #expect(model.notice == nil)
+            #expect(!model.canChangePlayAllowance)
+        }
+    }
+
     @Test func blockedInitialStorageRequiresSeparateRecoveryBeforeRestore() throws {
         try withModelFixture { f in
             let future = Data("{\"schemaVersion\":999}".utf8)
@@ -256,4 +303,14 @@ private struct CorruptingRestoreWrite: BackupRestoreFileSystem {
     func read(_ url: URL, maximumBytes: Int) throws -> Data? { try native.read(url, maximumBytes: maximumBytes) }
     func writeRollback(_ data: Data, to url: URL) throws { try native.writeRollback(data, to: url) }
     func replaceState(_ data: Data, at url: URL) throws { try native.replaceState(Data("{".utf8), at: url) }
+}
+
+private struct DisappearingRestoreWrite: BackupRestoreFileSystem {
+    private let native = LocalBackupRestoreFileSystem()
+    func read(_ url: URL, maximumBytes: Int) throws -> Data? { try native.read(url, maximumBytes: maximumBytes) }
+    func writeRollback(_ data: Data, to url: URL) throws { try native.writeRollback(data, to: url) }
+    func replaceState(_ data: Data, at url: URL) throws {
+        try native.replaceState(data, at: url)
+        try FileManager.default.removeItem(at: url)
+    }
 }
