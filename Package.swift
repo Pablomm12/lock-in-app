@@ -11,6 +11,7 @@ let package = Package(
     targets: [
         .target(name: "LockInCore"),
         .executableTarget(name: "LockInApp", dependencies: ["LockInCore"]),
-        .testTarget(name: "LockInCoreTests", dependencies: ["LockInCore"])
+        .testTarget(name: "LockInCoreTests", dependencies: ["LockInCore"]),
+        .testTarget(name: "LockInAppTests", dependencies: ["LockInApp", "LockInCore"])
     ]
 )
