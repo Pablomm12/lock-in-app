@@ -33,7 +33,16 @@ struct RestorePreviewContent: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Label("What stays protected", systemImage: "lock.shield")
                         .font(.headline).foregroundStyle(Palette.accent)
-                    Text(preview.retentionDescription).font(.callout)
+                    Text(preview.current == nil
+                         ? "There is no saved study file to back up yet."
+                         : "A dated copy of your current plan and study history is saved before replacement.")
+                        .font(.callout)
+                    Text(preview.retainsLocalPlayBalance
+                         ? "Your League timer, recovery progress, allowance changes and weekly settings limit stay as they are."
+                         : "Any League balance in the backup is restored.")
+                        .font(.callout)
+                    Text("Restored study sessions do not earn play recovery. Your focus timer and connected plan source stay as they are.")
+                        .font(.callout)
                     Text("Saved local checkmarks may include tasks from an earlier plan. Only tasks in the restored plan count toward completion.")
                         .font(.caption).foregroundStyle(Palette.muted)
                 }
