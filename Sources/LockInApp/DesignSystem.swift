@@ -35,6 +35,7 @@ enum Palette {
     static let raised = adaptive(0xE3DCC8, 0x252A26)
     static let ink = adaptive(0x292D25, 0xF1EEDC)
     static let accent = adaptive(0x394A30, 0xD2E5A0)
+    static let warning = adaptive(0x825326, 0xEAC18B)
     static let lime = accent
     static let muted = adaptive(0x62644F, 0xA6AD9E)
     static let line = adaptive(0xA39F88, 0x586052)
