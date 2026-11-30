@@ -13,6 +13,7 @@ final class SourceTestAccess {
     var granted = true
     var stale = false
     var resolutionFails = false
+    var resolutionError: Error?
     var bookmarkFails = false
     var readError: Error?
 
@@ -25,6 +26,7 @@ final class SourceTestAccess {
                 return self.bookmark
             },
             resolve: { data in
+                if let error = self.resolutionError { throw error }
                 guard data == self.bookmark, !self.resolutionFails else { throw CocoaError(.fileReadCorruptFile) }
                 return ResolvedLocalSource(url: self.url, isStale: self.stale)
             },
@@ -88,6 +90,9 @@ struct LocalPlanSourceTests {
             access.resolutionFails = false
             access.stale = true
             #expect(throws: LocalSourceError.stale) { try access.adapter.refresh(record) }
+            access.stale = false
+            access.resolutionError = CocoaError(.fileReadNoSuchFile)
+            #expect(throws: LocalSourceError.missing) { try access.adapter.refresh(record) }
             #expect(access.starts == 0 && access.stops == 0)
         }
     }
@@ -134,6 +139,8 @@ struct LocalPlanSourceTests {
             #expect(throws: LocalSourceError.unreadable) { try access.adapter.connect(to: access.url) }
             #expect(access.starts == 2 && access.stops == 2)
             #expect(!LocalSourceError.unreadable.localizedDescription.contains("private-source-location"))
+            #expect(LocalSourceAccess.sanitized(POSIXError(.ENOENT)) == .missing)
+            #expect(LocalSourceAccess.sanitized(POSIXError(.EACCES)) == .denied)
         }
     }
 

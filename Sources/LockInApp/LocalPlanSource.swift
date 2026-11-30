@@ -91,6 +91,10 @@ struct LocalSourceAccess {
             if [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains(value.code) { return .missing }
             if value.code == NSFileReadNoPermissionError { return .denied }
         }
+        if value.domain == NSPOSIXErrorDomain {
+            if value.code == Int(POSIXErrorCode.ENOENT.rawValue) { return .missing }
+            if [POSIXErrorCode.EACCES, .EPERM].contains(where: { value.code == Int($0.rawValue) }) { return .denied }
+        }
         return .unreadable
     }
 }
@@ -111,7 +115,10 @@ struct LocalPlanSource {
         try record.validate()
         let resolved: ResolvedLocalSource
         do { resolved = try access.resolve(record.bookmark) }
-        catch { throw LocalSourceError.denied }
+        catch {
+            // A missing target can fail during resolution before scoped reading.
+            throw LocalSourceAccess.sanitized(error) == .missing ? LocalSourceError.missing : .denied
+        }
         guard !resolved.isStale else { throw LocalSourceError.stale }
         return try withAccess(to: resolved.url) { try parse(access.read(resolved.url)) }
     }
