@@ -16,7 +16,7 @@ The [manager dashboard](https://github.com/Pablomm12/lock-in-app/issues/31) is t
 
 The user has authorized sustained development and polish for this personalized native app, following the agreed design, play rules and milestone backlog. HQ should keep the active development goal moving while resources allow, use scoped agents when useful, and continue independent work while a particular task waits on human acceptance. Preserve one issue/branch/PR, independent review, required checks and squash/stack discipline.
 
-An hourly continuity monitor is configured separately from HQ. It reuses one existing workspace/session and its precheck skips while HQ is working. When HQ is idle/stopped, the monitor inspects this project, updates the dashboard and may request continuation in HQ. It does not independently write product code, launch a second coordinator, or merge. It requires Orca/the host to be available and remains subject to provider usage limits. No credit purchase, account switch, model override or quota bypass is implied.
+An hourly continuity monitor is configured separately from HQ. Its configuration and skip-while-working precheck were verified; its first scheduled execution remains unobserved at this handoff. It reuses one existing workspace/session and its precheck skips while HQ is working. When HQ is idle/stopped, the monitor inspects this project, updates the dashboard and may request continuation in HQ. It does not independently write product code, launch a second coordinator, or merge. It requires Orca/the host to be available and remains subject to provider usage limits. No credit purchase, account switch, model override or quota bypass is implied.
 
 If an executor stops: preserve its work, record the reason and last verified state, route a ready task to an available authorized executor or continue coordinator-owned integration, and identify any user action needed. Avoid repeated launches against an unchanged resource failure. Prefer one main conversation and reused monitoring context over a new chat for every check.
 
@@ -26,4 +26,4 @@ The team owns code, synthetic tests, reviews, CI, reproducible builds and techni
 
 Account/signing decisions and any provider credit purchase remain with the user. If a cap prevents execution, wait for availability or manage the plan, then say **“Resume Lock In in Team HQ.”** The main coordinator should explain what remains and continue ready work without requiring the user to reconstruct worker chats.
 
-New-chat recovery prompt: **“Read AGENTS.md, docs/team/MANAGER.md, STATE.md and COORDINATOR.md. Take over Team HQ, inspect the live dashboard/source/agents, and continue the highest ready item.”**
+New-chat recovery prompt: **“Read AGENTS.md, docs/team/MANAGER.md, docs/team/STATE.md and docs/team/COORDINATOR.md. Take over Team HQ, inspect the live dashboard/source/agents, and continue the highest ready item.”**

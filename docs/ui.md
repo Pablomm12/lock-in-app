@@ -26,7 +26,7 @@ The initial storage is versioned local JSON. CloudKit/SwiftData migration, widge
 
 Use only synthetic data and a disposable storage URL for automated model checks.
 
-1. Launch, resize the Mac window, and inspect all four destinations. Check compact iPhone layout, tab navigation, a large text size, VoiceOver labels and keyboard traversal.
+1. Launch, resize the Mac window, and inspect all five destinations in Paper and Night. Check compact iPhone layout, tab navigation, a large text size, VoiceOver labels and keyboard traversal.
 2. Change weeks and track filters. Toggle a local task, relaunch, and verify it stays completed. Imported source completion should remain read-only.
 3. Add a manual log with track, task, minutes and note. Verify XP, current calendar-week minutes, chart, journal and track totals update after save and survive relaunch. Canceling the sheet must add nothing.
 4. Start focus, pause, resume and relaunch. Verify the deadline and selection survive. Advance an injected clock to finish, log twice and relaunch; exactly one check-in with that timer UUID must exist. Reset an unfinished timer only after confirmation.
