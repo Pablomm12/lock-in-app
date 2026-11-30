@@ -1,0 +1,380 @@
+import Foundation
+import Observation
+import LockInCore
+
+enum AppPage: String, CaseIterable, Identifiable {
+    case today = "Today", plan = "Plan", progress = "Progress", settings = "Settings"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .today: "sun.max"
+        case .plan: "square.grid.2x2"
+        case .progress: "chart.xyaxis.line"
+        case .settings: "slider.horizontal.3"
+        }
+    }
+}
+
+struct AppIssue: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+private enum ResetError: LocalizedError {
+    case restoreBackup
+    var errorDescription: String? {
+        "The prior study state was preserved in a .reset.backup file beside app storage because rollback could not finish. Restore that copy before retrying loading."
+    }
+}
+
+/// The timer ID is also its check-in ID. A successful log is idempotent after relaunch.
+struct FocusRecord: Codable, Equatable {
+    static let durations = [15, 25, 45, 60]
+    var id = UUID()
+    var session = FocusSession(durationMinutes: 25)
+    var duration = 25
+    var track = Track.agentic
+    var taskID: String?
+    var hasStarted = false
+
+    // Keep rendering bounded even if a future code path receives rejected data.
+    var displayDuration: Int { Self.durations.contains(duration) ? duration : 25 }
+}
+
+struct StudyDay: Identifiable {
+    let date: Date
+    let minutes: Int
+    var id: Date { date }
+}
+
+@Observable @MainActor
+final class AppModel {
+    private(set) var state: AppState
+    private(set) var focus = FocusRecord()
+    private(set) var storageBlocked = false
+    private(set) var storageMessage = ""
+    private(set) var notice: String?
+    var issue: AppIssue?
+    var page: AppPage = .today
+
+    @ObservationIgnored private let store: StateStore
+    @ObservationIgnored private let storeURL: URL
+    @ObservationIgnored private let focusURL: URL
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let calendar: Calendar
+
+    init(url: URL = StateStore.defaultURL, now: @escaping () -> Date = { .now }, calendar: Calendar = .current) {
+        storeURL = url
+        focusURL = url.deletingPathExtension().appendingPathExtension("focus.json")
+        store = StateStore(url: url)
+        self.now = now
+        self.calendar = calendar
+        state = AppState(plan: .sample)
+        do {
+            if let saved = try store.load() { state = saved }
+            if FileManager.default.fileExists(atPath: focusURL.path) {
+                let decoded = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
+                try validateFocus(decoded)
+                focus = decoded
+            }
+        } catch {
+            storageBlocked = true
+            storageMessage = "Local data could not be read. Your files have been kept untouched. Retry after restoring access, or back them up and start fresh in Settings."
+        }
+    }
+
+    var summary: ProgressSummary { ProgressSummary(state: state, now: now(), calendar: calendar) }
+    var weekTasks: [PlanTask] { state.plan.tasks.filter { $0.week == state.selectedWeek } }
+    var nextTask: PlanTask? { weekTasks.first { !isCompleted($0) } }
+    // The source format has no boss field; the week's final task is its closing milestone.
+    var weeklyBoss: PlanTask? { weekTasks.last }
+    var focusWasLogged: Bool { state.checkIns.contains { $0.id == focus.id } }
+    var focusSelectionLocked: Bool { focus.hasStarted }
+    var history: [CheckIn] { state.checkIns.sorted { $0.date > $1.date } }
+    var currentDate: Date { now() }
+    var activityLogs: [CheckIn] { activityLogs(at: now()) }
+    var recentDays: [StudyDay] {
+        let date = now()
+        guard date.timeIntervalSinceReferenceDate.isFinite,
+              var interval = calendar.dateInterval(of: .day, for: date) else { return [] }
+        let logs = activityLogs(at: date)
+        var days: [StudyDay] = []
+        for _ in 0..<7 {
+            let minutes = logs.filter { $0.date >= interval.start && $0.date < interval.end }
+                .reduce(0) { total, log in
+                    let sum = total.addingReportingOverflow(log.minutes)
+                    return sum.overflow ? Int.max : sum.partialValue
+                }
+            days.append(StudyDay(date: interval.start, minutes: minutes))
+            // Find the actual preceding calendar day, then use its normalized
+            // boundaries. Adding a day to a skipped midnight can overlap today.
+            guard let previous = calendar.dateInterval(of: .day, for: interval.start.addingTimeInterval(-1)),
+                  previous.start < interval.start else { break }
+            interval = previous
+        }
+        return Array(days.reversed())
+    }
+
+    private func activityLogs(at date: Date) -> [CheckIn] {
+        guard date.timeIntervalSinceReferenceDate.isFinite else { return [] }
+        var seen = Set<UUID>()
+        return state.checkIns.filter {
+            (1...1440).contains($0.minutes) && $0.date.timeIntervalSinceReferenceDate.isFinite &&
+                $0.date <= date && calendar.dateInterval(of: .day, for: $0.date) != nil && seen.insert($0.id).inserted
+        }
+    }
+
+    func isCompleted(_ task: PlanTask) -> Bool {
+        task.sourceCompleted || state.completedTaskIDs.contains(task.id)
+    }
+
+    func selectWeek(_ week: Int) {
+        guard state.plan.weeks.contains(week) else { return }
+        mutate { $0.selectedWeek = week }
+    }
+    func setWeeklyGoal(_ minutes: Int) { mutate { $0.weeklyGoalMinutes = min(2400, max(30, minutes)) } }
+
+    func toggleTask(_ task: PlanTask) {
+        guard !task.sourceCompleted, state.plan.tasks.contains(where: { $0.id == task.id && !$0.sourceCompleted }) else { return }
+        mutate {
+            if $0.completedTaskIDs.contains(task.id) { $0.completedTaskIDs.remove(task.id) }
+            else { $0.completedTaskIDs.insert(task.id) }
+        }
+    }
+
+    @discardableResult
+    func logStudy(track: Track, taskID: String?, minutes: Int, note: String) -> Bool {
+        guard (1...480).contains(minutes) else {
+            report("Choose a study duration", "Enter between 1 and 480 minutes.")
+            return false
+        }
+        let checkIn = CheckIn(taskID: taskID, track: track, date: now(), minutes: minutes, note: String(note.prefix(2000)))
+        let saved = mutate { $0.checkIns.append(checkIn) }
+        if saved { notice = "Study logged. Every focused minute counts." }
+        return saved
+    }
+
+    func configureFocus(duration: Int? = nil, track: Track? = nil, taskID: String? = nil, replaceTask: Bool = false) {
+        guard !focus.hasStarted else { return }
+        var next = focus
+        if let duration {
+            guard FocusRecord.durations.contains(duration) else { return }
+            next.duration = duration
+            next.session = FocusSession(durationMinutes: duration)
+        }
+        if let track { next.track = track; next.taskID = nil }
+        if replaceTask { next.taskID = taskID }
+        saveFocus(next)
+    }
+
+    func focusOn(_ task: PlanTask) {
+        guard !focus.hasStarted else {
+            report("A session is already set", "Finish and log this session, or reset it, before changing its task.")
+            return
+        }
+        var next = focus
+        next.track = task.track
+        next.taskID = task.id
+        if saveFocus(next) { page = .today; notice = "Focus is set to your next step." }
+    }
+
+    func toggleFocus() {
+        guard !focusWasLogged, !focus.session.isFinished(at: now()) else { return }
+        var next = focus
+        if next.session.isRunning { next.session.pause(at: now()) }
+        else { next.session.start(at: now()); next.hasStarted = true }
+        saveFocus(next)
+    }
+
+    func resetFocus() {
+        var next = FocusRecord()
+        next.duration = focus.duration
+        next.session = FocusSession(durationMinutes: focus.duration)
+        next.track = focus.track
+        next.taskID = focus.taskID
+        saveFocus(next)
+    }
+
+    func logFinishedFocus() {
+        guard focus.hasStarted, focus.session.isFinished(at: now()), !focusWasLogged else { return }
+        var ended = focus
+        ended.session.pause(at: now())
+        guard saveFocus(ended) else { return }
+        let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: now(), minutes: focus.duration, note: "Focus session")
+        if mutate({ $0.checkIns.append(checkIn) }) { notice = "Session logged. Take a breath; you earned a break." }
+    }
+
+    func importPlan(_ plan: StudyPlan) -> Bool {
+        guard !plan.tasks.isEmpty else {
+            report("No tasks to import", "Use a ### W1 heading and a tagged checkbox, such as - [ ] #security Explore a threat model.")
+            return false
+        }
+        let saved = mutate {
+            $0.plan = plan
+            $0.selectedWeek = plan.weeks.first ?? 1
+            $0.completedTaskIDs.formIntersection(Set(plan.tasks.map(\.id)))
+        }
+        if saved { notice = "Plan imported. The source stays untouched." }
+        return saved
+    }
+
+    func exportData() -> Data? {
+        guard !storageBlocked else {
+            report("Recover local data first", "Export is paused because the displayed starter plan may not represent your saved data. Back up and recover the original files in Settings.")
+            return nil
+        }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            return try encoder.encode(state)
+        } catch { report("Export could not be prepared", "Try again. \(error.localizedDescription)"); return nil }
+    }
+
+    func resetProgress() {
+        guard !storageBlocked else { _ = blockedWrite(); return }
+        var fresh = state
+        fresh.completedTaskIDs = []
+        fresh.checkIns = []
+        let freshFocus = FocusRecord()
+        do {
+            // Validate both originals before either write. Keep the timer untouched
+            // until the state write succeeds; publish memory only after both writes.
+            _ = try store.load()
+            let oldStateBytes = FileManager.default.fileExists(atPath: storeURL.path) ? try Data(contentsOf: storeURL) : nil
+            if FileManager.default.fileExists(atPath: focusURL.path) {
+                try validateFocus(JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL)))
+            }
+            try store.save(fresh)
+            do {
+                try writeFocus(freshFocus)
+            } catch {
+                // Atomic focus writes preserve the old timer on failure. Restore
+                // state too, so an unsuccessful reset never discards study history.
+                if let oldStateBytes {
+                    do { try oldStateBytes.write(to: storeURL, options: .atomic) }
+                    catch {
+                        // If storage cannot roll back, retain a recoverable copy.
+                        let backup = storeURL.appendingPathExtension("\(UUID().uuidString).reset.backup")
+                        try oldStateBytes.write(to: backup, options: .atomic)
+                        throw ResetError.restoreBackup
+                    }
+                } else {
+                    try FileManager.default.removeItem(at: storeURL)
+                }
+                throw error
+            }
+            state = fresh
+            focus = freshFocus
+            notice = "Local study history reset. Your plan is ready for a fresh start."
+        } catch {
+            storageBlocked = true
+            storageMessage = "Progress reset could not finish. Your timer has been preserved and changes are paused. Restore storage access, then retry loading."
+            report("Progress was not reset", "The active timer is unchanged. Check available space and file permissions before retrying. \(error.localizedDescription)")
+        }
+    }
+
+    func retryStorage() {
+        do {
+            let loaded = try store.load() ?? AppState(plan: .sample)
+            var loadedFocus = FocusRecord()
+            if FileManager.default.fileExists(atPath: focusURL.path) {
+                loadedFocus = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
+                try validateFocus(loadedFocus)
+            }
+            state = loaded
+            focus = loadedFocus
+            storageBlocked = false
+            storageMessage = ""
+            notice = "Local data loaded successfully."
+        } catch { report("Local data is still unavailable", "Restore file access or use backup and recovery. \(error.localizedDescription)") }
+    }
+
+    /// Explicit recovery copies every existing local file before any removal.
+    /// Imported Markdown URLs are never retained and cannot be touched here.
+    func backupAndRecover() {
+        let manager = FileManager.default
+        let fresh = AppState(plan: .sample)
+        let freshFocus = FocusRecord()
+        var backups: [(original: URL, backup: URL)] = []
+        do {
+            for original in [storeURL, focusURL] where manager.fileExists(atPath: original.path) {
+                let backup = original.appendingPathExtension("\(UUID().uuidString).backup")
+                try manager.copyItem(at: original, to: backup)
+                backups.append((original, backup))
+            }
+            for item in backups { try manager.removeItem(at: item.original) }
+            try store.save(fresh)
+            try writeFocus(freshFocus)
+            state = fresh
+            focus = freshFocus
+            storageBlocked = false
+            storageMessage = ""
+            notice = "Fresh local data created. Original files are preserved as .backup copies beside app storage."
+        } catch {
+            for item in backups {
+                if manager.fileExists(atPath: item.original.path) { try? manager.removeItem(at: item.original) }
+                try? manager.copyItem(at: item.backup, to: item.original)
+            }
+            storageBlocked = true
+            report("Recovery could not finish", "Backup copies have been preserved. Check storage space and file permissions, then retry. \(error.localizedDescription)")
+        }
+    }
+
+    func report(_ title: String, _ message: String) {
+        notice = nil
+        issue = AppIssue(title: title, message: message)
+    }
+
+    @discardableResult private func mutate(_ change: (inout AppState) -> Void) -> Bool {
+        guard !storageBlocked else { return blockedWrite() }
+        var next = state
+        change(&next)
+        return save(next)
+    }
+
+    @discardableResult private func save(_ next: AppState) -> Bool {
+        guard !storageBlocked else { return blockedWrite() }
+        do { try store.save(next); state = next; return true }
+        catch {
+            storageBlocked = true
+            storageMessage = "Local data could not be saved. Changes are paused to protect your files. Restore storage space or access, then retry loading in Settings."
+            report("Your change was not saved", "The previous state is still shown. Check storage space and file access, then try again. \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    @discardableResult private func saveFocus(_ next: FocusRecord) -> Bool {
+        guard !storageBlocked else { return blockedWrite() }
+        do { try writeFocus(next); focus = next; return true }
+        catch {
+            storageBlocked = true
+            storageMessage = "The saved timer could not be updated. Changes are paused to protect your files. Retry loading or explicitly back up and recover in Settings."
+            report("Timer change was not saved", "The timer is unchanged. Check storage space and file access, then try again. \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func writeFocus(_ record: FocusRecord) throws {
+        _ = try store.load()
+        if FileManager.default.fileExists(atPath: focusURL.path) {
+            try validateFocus(JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL)))
+        }
+        try validateFocus(record)
+        try FileManager.default.createDirectory(at: focusURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(record).write(to: focusURL, options: .atomic)
+    }
+
+    private func validateFocus(_ record: FocusRecord) throws {
+        var reset = record.session
+        reset.reset()
+        guard FocusRecord.durations.contains(record.duration),
+              reset.remainingSeconds(at: now()) == record.duration * 60,
+              record.hasStarted || !record.session.isRunning else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    private func blockedWrite() -> Bool {
+        report("Local data needs attention", "Changes are paused to protect unreadable data. Open Settings to retry loading or explicitly back up and recover.")
+        return false
+    }
+}
