@@ -2,7 +2,7 @@
 
 A native SwiftUI companion for sustainable career preparation: Agentic AI, Security, System Design, Go/Open Source, and Career. Plans use week numbers; old dates are context, never overdue judgments.
 
-This is an early development baseline. The Apple delivery project currently opens the shared placeholder app; the daily practice UI, parser, and persistence are being integrated separately under [the contract](docs/CONTRACT.md). Passing platform builds verifies packaging, not completion of those flows. See the [ordered sprint plan](docs/SPRINTS.md) and [tester checklist](docs/TESTING.md).
+This is an early development baseline. The Apple delivery project currently opens the shared placeholder app. The core parser, storage, progress calculations, and focus timer are available; the daily practice UI is being integrated separately under [the contract](docs/CONTRACT.md). Passing platform builds verifies packaging, not completion of those flows. See the [ordered sprint plan](docs/SPRINTS.md) and [tester checklist](docs/TESTING.md).
 
 ## Run on Mac
 
