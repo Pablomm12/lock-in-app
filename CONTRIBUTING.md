@@ -11,6 +11,10 @@ Read [AGENTS.md](AGENTS.md), the [integration contract](docs/CONTRACT.md), and t
 5. Fetch and rebase onto `origin/main` before opening or updating the PR. Never merge main into the feature branch. If a published branch was rebased, push with `--force-with-lease`.
 6. Reference the issue with `Closes #…`, use an English Conventional Commit PR title, and request independent review. Squash merge only after independent review and required checks pass.
 
+Stack dependent PRs when it makes the diff easier to review. Target the parent branch until it merges, keep its old tip, then rebase only the child commits onto `origin/main`, push with `--force-with-lease`, retarget, and inspect the diff again. Independent work stays based on main.
+
+The repository requires package tests, both platform builds, Conventional PR titles, resolved conversations, and linear history on main. Force-pushes and deletion are disabled. Agents share the owner's GitHub identity, so independent agent review is recorded as a review comment with evidence; the repository does not pretend this is a second human account's approval.
+
 ## Apple project changes
 
 Open the committed `Apple/LockIn.xcodeproj` without a generator install. `Sources/LockInApp` is a synchronized folder used by both app targets; new shared Swift files join automatically. `LockInCore` comes from the local root package. Keep core Foundation-only and avoid duplicate target-specific source trees.

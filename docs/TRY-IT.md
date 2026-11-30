@@ -1,0 +1,16 @@
+# First daily test
+
+Use the Mac build first. Run `swift test`, then `swift run LockIn` from the repository root. Alternatively open `Apple/LockIn.xcodeproj` and run **LockIn-macOS**. Keep using the same launch method when testing persistence.
+
+1. The first screen explicitly labels its fictional starter plan. Choose **Import your plan**, then select a UTF-8 Markdown file or paste a copy. Preview recognized tasks and confirm. The app reads a snapshot; your source is unchanged.
+2. Choose whichever numbered week you want to work on now. Old dates have no scheduling effect. Track aliases include `#oss`, `#git`, `#portfolio` and `#freelance`; `#lockin` side-track tasks are skipped. See [the import format](domain.md).
+3. Pick one small task. Use **Set focus**, choose a duration and start. Pause/resume works; quitting and reopening retains the timer. After it finishes, explicitly log it once. Use **Log study** to record shorter work immediately.
+4. Mark a task done separately when it is complete. Imported source checkmarks are read only. Open **Progress** to review minutes, XP, streak and history.
+5. Quit and reopen. Verify the imported plan, selected week, target, checkmarks, history and focus session. Export JSON from Settings to a private location.
+6. Use the [acceptance checklist](TESTING.md) for failure/recovery and platform checks. Test corruption only with disposable data and a retained backup.
+
+For iPhone, use **LockIn-iOS** in Xcode or `scripts/run-iphone-simulator.sh`. Generic iOS compilation has been verified separately from Simulator launch. On the development host, Simulator startup is blocked by an Xcode/CoreSimulator component mismatch; complete Xcode first-launch/component setup before runtime testing. Physical devices require local signing configuration.
+
+Report bugs through the repository's bug template. Include the commit, platform/launch method, exact steps and sanitized evidence. Keep private plans, notes, exports, credentials and local paths out of public reports.
+
+This preview has no cross-device sync or automatic vault refresh. JSON export does not yet have a restore UI. Each file write is atomic, but state and timer are separate files; a process crash during a two-file operation is not a database transaction. Failed reported resets validate both originals and attempt rollback. Preserve backups when storage needs recovery.
