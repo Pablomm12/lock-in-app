@@ -1,0 +1,34 @@
+# Native app workflows
+
+The app uses a calm dark palette, warm lime accent and five named track colors. Mac navigation uses a resizable native split view; iPhone uses native tabs, with an adaptable sidebar on supported iPad systems. Cards reflow with the offered width. Text uses semantic font styles, task actions have explicit accessibility labels, and rings expose task counts without relying on color.
+
+`AppModel` is `@Observable` and `@MainActor`. It owns UI state and serializes local persistence. Its clock, calendar and storage URL are injectable. Domain parsing, timing and summary calculations use the shared core implementations. No deadlines, historical dates, source paths or personal learning history are built into the UI.
+
+## Daily use
+
+- **Today:** select a plan week, see five completion rings, choose the next incomplete task, check it off, set its focus task, or log study. The weekly boss is explicitly the selected week's final source task, since the current source contract has no separate milestone field. Weekly minutes use the current calendar week; plan-week selection changes task lists and rings.
+- **Plan:** filter by track and toggle local completion. Tasks already completed in the imported source show a read-only checkmark and a source label. Focus buttons set a timer task. Changing an active timer requires finishing or discarding that session.
+- **Progress:** real XP, streak, weekly minutes, all-plan completion counts, a seven-day study chart, all-plan track statistics and the complete local session journal. A quiet empty state appears until the first log. Finishing a timer alone grants no XP; checking off a task and logging study remain separate actions.
+- **Settings:** choose a UTF-8 Markdown file or paste text, parse and review all recognized tasks, then explicitly confirm replacement. Import keeps study history and matching local task IDs. File reads are bounded to 2 MB and security-scoped access ends immediately afterward. No source URL, folder access or bookmark is retained. Export uses the native save dialog and includes the local plan, checkmarks, target and study notes; its confirmation explains the contents. Export never adds a source path. Reset requires confirmation and keeps the plan, imported source checkmarks and weekly target.
+
+## Focus and storage
+
+Focus supports 15, 25, 45 and 60 minutes with start, pause, resume and confirmed discard. Core timing uses an end date and does not accumulate per-second drift. The display updates in a small `TimelineView` subtree. Duration, track and optional task lock when the session starts. A completed session offers one explicit log action; afterward it offers a new session. Each timer UUID is also its persisted check-in UUID, preventing repeat logging after repeated taps or relaunch. A paused, idle or running timer survives relaunch in an atomic app-owned JSON sidecar. Focus duration and decoded session duration must match.
+
+State mutations become visible only after an atomic save succeeds. A failed save shows an actionable error and pauses further writes until a successful reload. Missing state starts with the synthetic core sample. Unreadable, corrupt or unsupported state and unreadable timer files are preserved and block changes. Settings offers retry and an explicitly confirmed recovery that copies existing local data files to unique `.backup` siblings before starting fresh. If recovery fails, backup copies remain and restoration is attempted. The app never uses imported Markdown as an output destination.
+
+The initial storage is versioned local JSON. CloudKit/SwiftData migration, widgets, notifications and Live Activities are separate milestones. Data export is a copy for safekeeping; this sprint does not implement JSON restore.
+
+## Acceptance pass
+
+Use only synthetic data and a disposable storage URL for automated model checks.
+
+1. Launch, resize the Mac window, and inspect all four destinations. Check compact iPhone layout, tab navigation, a large text size, VoiceOver labels and keyboard traversal.
+2. Change weeks and track filters. Toggle a local task, relaunch, and verify it stays completed. Imported source completion should remain read-only.
+3. Add a manual log with track, task, minutes and note. Verify XP, current calendar-week minutes, chart, journal and track totals update after save and survive relaunch. Canceling the sheet must add nothing.
+4. Start focus, pause, resume and relaunch. Verify the deadline and selection survive. Advance an injected clock to finish, log twice and relaunch; exactly one check-in with that timer UUID must exist. Reset an unfinished timer only after confirmation.
+5. Import a synthetic UTF-8 file and paste a synthetic plan. Preview before confirmation, cancel once, then import. Verify the source bytes are unchanged. Empty/unsupported input should explain how to add recognized tasks.
+6. Export to a private disposable destination and inspect the JSON. It should contain only app state, without source URLs. Canceling export must be quiet. Confirm reset only after exporting and check the retained plan and target.
+7. Put invalid JSON at the disposable state or timer URL. Relaunch; changes must be blocked and original bytes preserved. Retry must fail visibly until repaired. Confirm recovery and verify original bytes exist in `.backup` files before fresh state is written.
+
+Build and verification evidence is recorded in the feature PR. Apple-target build status must be checked independently of the Foundation-only core suite.
