@@ -148,3 +148,30 @@ struct PageScroll<Content: View>: View {
         }.background(Palette.background)
     }
 }
+
+/// Two sibling cards retain identity while reflowing with the offered width.
+struct AdaptiveColumns: Layout {
+    var forceStack = false
+    private let spacing: CGFloat = 20
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = max(1, proposal.width ?? 660)
+        let columns = !forceStack && width >= 660
+        let childWidth = columns ? (width - spacing) / 2 : width
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)) }
+        let height = columns ? (sizes.map(\.height).max() ?? 0) : sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = !forceStack && bounds.width >= 660
+        let childWidth = columns ? (bounds.width - spacing) / 2 : bounds.width
+        let childProposal = ProposedViewSize(width: childWidth, height: nil)
+        var position = bounds.origin
+        for view in subviews {
+            view.place(at: position, anchor: .topLeading, proposal: childProposal)
+            if columns { position.x += childWidth + spacing }
+            else { position.y += view.sizeThatFits(childProposal).height + spacing }
+        }
+    }
+}

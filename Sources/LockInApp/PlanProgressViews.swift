@@ -135,7 +135,7 @@ struct ProgressViewScreen: View {
                 ForEach(Track.allCases) { track in
                     let tasks = model.state.plan.tasks.filter { $0.track == track }
                     let completed = tasks.filter { model.isCompleted($0) }.count
-                    let minutes = model.state.checkIns.filter { $0.track == track }.reduce(0) { $0 + $1.minutes }
+                    let minutes = model.activityLogs.filter { $0.track == track }.reduce(0) { $0 + $1.minutes }
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             Image(systemName: track.symbol).foregroundStyle(track.color).frame(width: 20)

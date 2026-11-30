@@ -32,6 +32,7 @@ struct FocusPanel: View {
                     VStack(spacing: 8) {
                         Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
                             .font(.system(.largeTitle, design: .rounded, weight: .light)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5)
                             .contentTransition(.numericText())
                         Text(logged ? "NICELY DONE" : finished ? "TAKE A BREATH" : model.focus.session.isRunning ? "ONE THING AT A TIME" : "AT YOUR OWN PACE")
                             .font(.system(.caption2, design: .monospaced)).tracking(1.4).foregroundStyle(Palette.muted)
@@ -50,8 +51,11 @@ struct FocusPanel: View {
                     }
                     Picker("Task", selection: Binding<String?>(get: { model.focus.taskID }, set: { model.configureFocus(taskID: $0, replaceTask: true) })) {
                         Text("Free study").tag(String?.none)
-                        ForEach(model.weekTasks.filter { $0.track == model.focus.track }) { task in
-                            Text(task.title).tag(Optional(task.id))
+                        ForEach(model.state.plan.tasks.filter { $0.track == model.focus.track }) { task in
+                            Text("W\(task.week) · \(task.title)").tag(Optional(task.id))
+                        }
+                        if let id = model.focus.taskID, !model.state.plan.tasks.contains(where: { $0.id == id }) {
+                            Text("Task from previous plan").tag(Optional(id))
                         }
                     }
                 }.disabled(model.focusSelectionLocked || model.storageBlocked)

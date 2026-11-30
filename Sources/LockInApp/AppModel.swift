@@ -81,12 +81,16 @@ final class AppModel {
     var focusSelectionLocked: Bool { focus.hasStarted }
     var history: [CheckIn] { state.checkIns.sorted { $0.date > $1.date } }
     var currentDate: Date { now() }
+    var activityLogs: [CheckIn] {
+        let date = now()
+        return state.checkIns.filter { (1...1440).contains($0.minutes) && $0.date.timeIntervalSinceReferenceDate.isFinite && $0.date <= date }
+    }
     var recentDays: [StudyDay] {
         let today = calendar.startOfDay(for: now())
         return (-6...0).compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                   let end = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
-            return StudyDay(date: day, minutes: state.checkIns.filter { $0.date >= day && $0.date < end }.reduce(0) { $0 + $1.minutes })
+            return StudyDay(date: day, minutes: activityLogs.filter { $0.date >= day && $0.date < end }.reduce(0) { $0 + $1.minutes })
         }
     }
 
@@ -94,11 +98,14 @@ final class AppModel {
         task.sourceCompleted || state.completedTaskIDs.contains(task.id)
     }
 
-    func selectWeek(_ week: Int) { mutate { $0.selectedWeek = week } }
+    func selectWeek(_ week: Int) {
+        guard state.plan.weeks.contains(week) else { return }
+        mutate { $0.selectedWeek = week }
+    }
     func setWeeklyGoal(_ minutes: Int) { mutate { $0.weeklyGoalMinutes = min(2400, max(30, minutes)) } }
 
     func toggleTask(_ task: PlanTask) {
-        guard !task.sourceCompleted else { return }
+        guard !task.sourceCompleted, state.plan.tasks.contains(where: { $0.id == task.id && !$0.sourceCompleted }) else { return }
         mutate {
             if $0.completedTaskIDs.contains(task.id) { $0.completedTaskIDs.remove(task.id) }
             else { $0.completedTaskIDs.insert(task.id) }
@@ -280,6 +287,7 @@ final class AppModel {
     }
 
     private func writeFocus(_ record: FocusRecord) throws {
+        _ = try store.load()
         if FileManager.default.fileExists(atPath: focusURL.path) {
             try validateFocus(JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL)))
         }

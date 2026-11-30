@@ -17,13 +17,21 @@ struct TodayView: View {
             #if !os(macOS)
             WeekPicker(model: model)
             #endif
+            if model.state.plan == .sample {
+                Surface {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 20) { starterPlanContent }
+                        VStack(alignment: .leading, spacing: 16) { starterPlanContent }
+                    }
+                }
+            }
             if let notice = model.notice {
                 Label(notice, systemImage: "checkmark.circle")
                     .font(.callout).foregroundStyle(Palette.lime)
                     .accessibilityAddTraits(.updatesFrequently)
             }
             TrackRings(model: model)
-            LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible(), alignment: .top)] : [GridItem(.adaptive(minimum: 300), alignment: .top)], spacing: 20) {
+            AdaptiveColumns(forceStack: typeSize.isAccessibilitySize) {
                 VStack(spacing: 20) {
                     nextStep
                     boss
@@ -36,6 +44,14 @@ struct TodayView: View {
                 Text("Consistency leaves room for rest.").foregroundStyle(Palette.muted)
             }.font(.caption).frame(maxWidth: .infinity).padding(.vertical, 8)
         }
+    }
+
+    @ViewBuilder private var starterPlanContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("You're exploring a starter plan", systemImage: "leaf").font(.headline).foregroundStyle(Palette.lime)
+            Text("These tasks are fictional. Bring your own Markdown when you're ready.").font(.callout).foregroundStyle(Palette.muted)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        Button("Import your plan") { model.page = .settings }.buttonStyle(QuietButtonStyle())
     }
 
     private var nextStep: some View {
@@ -106,20 +122,30 @@ struct TodayView: View {
                     Button("Log study") { showingLog = true }.font(.callout).disabled(model.storageBlocked)
                 }
                 let summary = model.summary
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(summary.weeklyMinutes)").font(.largeTitle.weight(.semibold)).monospacedDigit()
-                    Text("/ \(model.state.weeklyGoalMinutes) min this calendar week").font(.callout).foregroundStyle(Palette.muted)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { weeklyMinutes(summary.weeklyMinutes) }
+                    VStack(alignment: .leading, spacing: 6) { weeklyMinutes(summary.weeklyMinutes) }
                 }
                 SwiftUI.ProgressView(value: min(1, Double(summary.weeklyMinutes) / Double(max(1, model.state.weeklyGoalMinutes))))
                     .tint(Palette.lime)
                     .accessibilityLabel("Weekly study target")
                     .accessibilityValue("\(summary.weeklyMinutes) of \(model.state.weeklyGoalMinutes) minutes")
-                HStack(spacing: 24) {
-                    Label("\(summary.totalXP) XP earned", systemImage: "sparkle")
-                    Label("\(summary.streak) day streak", systemImage: "flame")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { rhythmMetrics(xp: summary.totalXP, streak: summary.streak) }
+                    VStack(alignment: .leading, spacing: 12) { rhythmMetrics(xp: summary.totalXP, streak: summary.streak) }
                 }.font(.caption).foregroundStyle(Palette.muted)
             }
         }
+    }
+
+    @ViewBuilder private func weeklyMinutes(_ minutes: Int) -> some View {
+        Text("\(minutes)").font(.largeTitle.weight(.semibold)).monospacedDigit()
+        Text("/ \(model.state.weeklyGoalMinutes) min this calendar week").font(.callout).foregroundStyle(Palette.muted)
+    }
+
+    @ViewBuilder private func rhythmMetrics(xp: Int, streak: Int) -> some View {
+        Label("\(xp) XP earned", systemImage: "sparkle")
+        Label("\(streak) day streak", systemImage: "flame")
     }
 }
 
