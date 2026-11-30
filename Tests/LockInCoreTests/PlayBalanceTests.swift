@@ -100,6 +100,19 @@ private var playCalendar: Calendar {
     #expect(!balance.mayChangeAllowance(at: end, calendar: playCalendar))
 }
 
+@Test(arguments: [0.0, -60.0])
+func zeroElapsedOrRollbackPauseStillQueuesAllowanceAfterRelaunch(pauseOffset: Double) throws {
+    var balance = PlayBalance()
+    try balance.start(at: playEpoch)
+    try balance.pause(at: playEpoch.addingTimeInterval(pauseOffset))
+    #expect(balance.playedSeconds == 0)
+    var restored = try JSONDecoder().decode(PlayBalance.self, from: JSONEncoder().encode(balance))
+    try restored.changeAllowance(to: 300, at: playEpoch.addingTimeInterval(60), calendar: playCalendar)
+    #expect(restored.allowanceMinutes == 180)
+    #expect(restored.pendingAllowanceMinutes == 300)
+    #expect(restored.cycleStartedAt == playEpoch)
+}
+
 @Test func invalidClocksDurationsAndWorkAreRejected() throws {
     var balance = PlayBalance()
     #expect(throws: PlayBalanceError.self) { try balance.start(at: Date(timeIntervalSinceReferenceDate: .nan)) }

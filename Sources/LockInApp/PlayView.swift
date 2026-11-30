@@ -15,6 +15,7 @@ struct PlayView: View {
                         Text(Self.clock(balance.isLocked ? balance.remainingRecoverySeconds : balance.remainingPlaySeconds))
                             .font(.system(size: 58, weight: .medium, design: .monospaced)).minimumScaleFactor(0.5).lineLimit(1)
                             .accessibilityLabel(balance.isLocked ? "Productive time still needed" : "Play time remaining")
+                            .accessibilityValue(Self.spokenTime(balance.isLocked ? balance.remainingRecoverySeconds : balance.remainingPlaySeconds))
                         Text(balance.isLocked ? "Log 3 new hours of productive work to earn your next play window." : "Remaining in your \(balance.allowanceMinutes / 60)-hour League allowance.")
                             .foregroundStyle(Palette.muted)
                         if balance.isLocked {
@@ -49,6 +50,11 @@ struct PlayView: View {
     private static func clock(_ seconds: TimeInterval) -> String {
         let bounded = Int(min(18_000, max(0, seconds.rounded(.up))))
         return String(format: "%02d:%02d:%02d", bounded / 3600, (bounded % 3600) / 60, bounded % 60)
+    }
+
+    private static func spokenTime(_ seconds: TimeInterval) -> String {
+        let bounded = Int(min(18_000, max(0, seconds.rounded(.up))))
+        return "\(bounded / 3600) hours, \((bounded % 3600) / 60) minutes, \(bounded % 60) seconds"
     }
 }
 

@@ -28,6 +28,7 @@ public struct PlayBalance: Codable, Equatable, Sendable {
     public private(set) var lastAllowanceChange: Date?
     public private(set) var playedSeconds: TimeInterval = 0
     public private(set) var startedAt: Date?
+    public private(set) var cycleStartedAt: Date?
     public private(set) var recoveryStartedAt: Date?
     public private(set) var creditedIntervals: [WorkInterval] = []
     public private(set) var lastRecoveredAt: Date?
@@ -53,12 +54,16 @@ public struct PlayBalance: Codable, Equatable, Sendable {
     public mutating func start(at date: Date) throws {
         try settle(at: date)
         guard !isLocked else { throw PlayBalanceError.recoveryRequired }
-        if startedAt == nil { startedAt = date }
+        if startedAt == nil {
+            startedAt = date
+            if cycleStartedAt == nil { cycleStartedAt = date }
+        }
     }
 
     public mutating func pause(at date: Date) throws {
         try settle(at: date)
         if let start = startedAt {
+            if cycleStartedAt == nil { cycleStartedAt = start }
             playedSeconds = min(Double(allowanceMinutes) * 60, playedSeconds + max(0, date.timeIntervalSince(start)))
             startedAt = nil
         }
@@ -80,7 +85,7 @@ public struct PlayBalance: Codable, Equatable, Sendable {
         if minutes == (pendingAllowanceMinutes ?? allowanceMinutes) { return }
         guard mayChangeAllowance(at: date, calendar: calendar) else { throw PlayBalanceError.weeklyChangeUsed }
         lastAllowanceChange = date
-        if playedSeconds == 0, startedAt == nil, !isLocked { allowanceMinutes = minutes }
+        if cycleStartedAt == nil, playedSeconds == 0, startedAt == nil, !isLocked { allowanceMinutes = minutes }
         else { pendingAllowanceMinutes = minutes }
     }
 
@@ -107,6 +112,7 @@ public struct PlayBalance: Codable, Equatable, Sendable {
         pendingAllowanceMinutes = nil
         playedSeconds = 0
         startedAt = nil
+        cycleStartedAt = nil
         recoveryStartedAt = nil
         creditedIntervals = []
         lastRecoveredAt = now
@@ -129,7 +135,7 @@ public struct PlayBalance: Codable, Equatable, Sendable {
         guard Self.allowedMinutes.contains(allowanceMinutes),
               pendingAllowanceMinutes.map({ Self.allowedMinutes.contains($0) }) ?? true,
               playedSeconds.isFinite, playedSeconds >= 0, playedSeconds <= Double(allowanceMinutes) * 60,
-              [startedAt, recoveryStartedAt, lastAllowanceChange, lastRecoveredAt].allSatisfy({ $0.map { $0.timeIntervalSinceReferenceDate.isFinite } ?? true }),
+              [startedAt, cycleStartedAt, recoveryStartedAt, lastAllowanceChange, lastRecoveredAt].allSatisfy({ $0.map { $0.timeIntervalSinceReferenceDate.isFinite } ?? true }),
               !(isPlaying && isLocked),
               (isLocked && playedSeconds == Double(allowanceMinutes) * 60) || (!isLocked && playedSeconds < Double(allowanceMinutes) * 60),
               isLocked || creditedIntervals.isEmpty else { throw PlayBalanceError.invalidState }
