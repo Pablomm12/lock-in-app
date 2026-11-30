@@ -101,6 +101,7 @@ struct AppShell: View {
         case .today: TodayView(model: model, showingLog: $showingLog)
         case .plan: PlanView(model: model)
         case .progress: ProgressViewScreen(model: model)
+        case .play: PlayView(model: model)
         case .settings: SettingsView(model: model)
         }
     }

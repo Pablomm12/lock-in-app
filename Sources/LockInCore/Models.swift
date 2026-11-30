@@ -62,8 +62,10 @@ public struct AppState: Codable, Equatable, Sendable {
     public var completedTaskIDs: Set<String>
     public var checkIns: [CheckIn]
     public var weeklyGoalMinutes: Int
-    public init(plan: StudyPlan, selectedWeek: Int = 1, completedTaskIDs: Set<String> = [], checkIns: [CheckIn] = [], weeklyGoalMinutes: Int = 600) {
+    public var playBalance: PlayBalance?
+    public init(plan: StudyPlan, selectedWeek: Int = 1, completedTaskIDs: Set<String> = [], checkIns: [CheckIn] = [], weeklyGoalMinutes: Int = 600, playBalance: PlayBalance? = nil) {
         self.plan = plan; self.selectedWeek = selectedWeek; self.completedTaskIDs = completedTaskIDs
         self.checkIns = checkIns; self.weeklyGoalMinutes = weeklyGoalMinutes
+        self.playBalance = playBalance
     }
 }

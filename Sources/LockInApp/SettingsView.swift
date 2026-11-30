@@ -35,6 +35,7 @@ struct SettingsView: View {
             if model.storageBlocked { recovery }
             planImport
             target
+            PlayAllowanceSettings(model: model)
             dataControls
             Surface {
                 VStack(alignment: .leading, spacing: 14) {
@@ -66,7 +67,7 @@ struct SettingsView: View {
         .confirmationDialog("Reset your study history?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Reset local progress", role: .destructive) { model.resetProgress() }
             Button("Keep my progress", role: .cancel) { }
-        } message: { Text("This removes local checkmarks, study sessions, XP and timer progress. Your plan, source checkmarks and weekly target are kept. Export first if you want a copy.") }
+        } message: { Text("This removes local checkmarks, study sessions, XP and focus timer progress. Your plan, source checkmarks, weekly target and League play balance are kept. Export first if you want a copy.") }
         .confirmationDialog("Back up and start fresh?", isPresented: $confirmingRecovery, titleVisibility: .visible) {
             Button("Back up and recover", role: .destructive) { model.backupAndRecover() }
             Button("Keep files untouched", role: .cancel) { }

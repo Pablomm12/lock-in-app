@@ -96,6 +96,8 @@ public struct StateStore: Sendable {
     }
 
     private func validate(_ state: AppState) throws {
+        do { try state.playBalance?.validate() }
+        catch { throw StateStoreError.invalidState("The play balance is invalid.") }
         guard state.schemaVersion == Self.schemaVersion else {
             throw StateStoreError.unsupportedSchemaVersion(state.schemaVersion)
         }

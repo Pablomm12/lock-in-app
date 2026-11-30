@@ -3,13 +3,14 @@ import Observation
 import LockInCore
 
 enum AppPage: String, CaseIterable, Identifiable {
-    case today = "Today", plan = "Plan", progress = "Progress", settings = "Settings"
+    case today = "Today", plan = "Plan", progress = "Progress", play = "Play", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .today: "sun.max"
         case .plan: "square.grid.2x2"
         case .progress: "chart.xyaxis.line"
+        case .play: "gamecontroller"
         case .settings: "slider.horizontal.3"
         }
     }
@@ -150,7 +151,10 @@ final class AppModel {
             return false
         }
         let checkIn = CheckIn(taskID: taskID, track: track, date: now(), minutes: minutes, note: String(note.prefix(2000)))
-        let saved = mutate { $0.checkIns.append(checkIn) }
+        let saved = mutate { state in
+            state.checkIns.append(checkIn)
+            creditPlayRecovery(for: checkIn, in: &state)
+        }
         if saved { notice = "Study logged. Every focused minute counts." }
         return saved
     }
@@ -202,7 +206,10 @@ final class AppModel {
         ended.session.pause(at: now())
         guard saveFocus(ended) else { return }
         let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: now(), minutes: focus.duration, note: "Focus session")
-        if mutate({ $0.checkIns.append(checkIn) }) { notice = "Session logged. Take a breath; you earned a break." }
+        if mutate({ state in
+            state.checkIns.append(checkIn)
+            creditPlayRecovery(for: checkIn, in: &state)
+        }) { notice = "Session logged. Take a breath; you earned a break." }
     }
 
     func importPlan(_ plan: StudyPlan) -> Bool {
@@ -319,6 +326,47 @@ final class AppModel {
             storageBlocked = true
             report("Recovery could not finish", "Backup copies have been preserved. Check storage space and file permissions, then retry. \(error.localizedDescription)")
         }
+    }
+
+    var playSnapshot: PlayBalance { (state.playBalance ?? PlayBalance()).snapshot(at: now()) }
+    var canChangePlayAllowance: Bool {
+        (state.playBalance ?? PlayBalance()).mayChangeAllowance(at: now(), calendar: calendar)
+    }
+
+    func togglePlay() {
+        let date = now()
+        changePlayBalance { balance in
+            if balance.isPlaying { try balance.pause(at: date) }
+            else { try balance.start(at: date) }
+        }
+    }
+
+    func changePlayAllowance(_ minutes: Int) {
+        let date = now()
+        changePlayBalance { try $0.changeAllowance(to: minutes, at: date, calendar: calendar) }
+    }
+
+    private func changePlayBalance(_ change: (inout PlayBalance) throws -> Void) {
+        guard !storageBlocked else { _ = blockedWrite(); return }
+        var next = state
+        var balance = next.playBalance ?? PlayBalance()
+        do {
+            try change(&balance)
+            try balance.validate()
+            next.playBalance = balance
+            if save(next) { notice = balance.isLocked ? "Your next window is earned with 3 productive hours." : "Play balance saved." }
+        } catch { report("Play balance could not change", error.localizedDescription) }
+    }
+
+    private func creditPlayRecovery(for entry: CheckIn, in state: inout AppState) {
+        guard var balance = state.playBalance, (1...1440).contains(entry.minutes) else { return }
+        // Logs describe an estimated work interval ending at their saved timestamp.
+        // The domain clips pre-lock time and unions overlaps; work cannot be prebanked.
+        let start = entry.date.addingTimeInterval(-Double(entry.minutes) * 60)
+        do {
+            try balance.creditWork(from: start, to: entry.date, now: now())
+            state.playBalance = balance
+        } catch { /* StateStore still validates the proposed log before any save. */ }
     }
 
     func report(_ title: String, _ message: String) {
