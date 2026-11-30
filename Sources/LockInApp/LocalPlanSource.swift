@@ -5,6 +5,7 @@ import LockInCore
 enum LocalSourceError: Error, Equatable, LocalizedError {
     case unavailable, stale, denied, missing, unreadable, invalidUTF8, oversized, noTasks
     case invalidConfiguration, unsupportedConfiguration, configurationWriteFailed
+    case reservedLocation
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +20,7 @@ enum LocalSourceError: Error, Equatable, LocalizedError {
         case .invalidConfiguration: "The private source connection could not be read. Reselect the file or disconnect to remove the saved connection."
         case .unsupportedConfiguration: "This source connection was saved by an unsupported version. Reselect the file or disconnect to replace it explicitly."
         case .configurationWriteFailed: "The private source connection could not be saved. Check local storage access and try again. Your current plan is kept."
+        case .reservedLocation: "This file is in use by Lock In for local storage. Choose a separate Markdown plan outside the app's data, backup and temporary files. Your source and current plan are kept."
         }
     }
 }
@@ -73,7 +75,10 @@ struct LocalSourceAccess {
     static func readSnapshot(_ url: URL) throws -> Data {
         guard url.isFileURL else { throw LocalSourceError.unreadable }
         do {
-            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            // Inspect the target type while opening the original scoped URL.
+            // FileHandle follows symlinks; a safe symlink must not be rejected
+            // merely because its own resource type is not a regular file.
+            guard try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
                 throw LocalSourceError.unreadable
             }
             let handle = try FileHandle(forReadingFrom: url)
@@ -101,6 +106,7 @@ struct LocalSourceAccess {
 
 struct LocalPlanSource {
     var access = LocalSourceAccess.native
+    var reservedURLs: [URL] = []
 
     func connect(to url: URL) throws -> (LocalSourceRecord, StudyPlan) {
         try withAccess(to: url) {
@@ -112,6 +118,22 @@ struct LocalPlanSource {
     }
 
     func refresh(_ record: LocalSourceRecord) throws -> StudyPlan {
+        let resolved = try resolve(record)
+        return try withAccess(to: resolved) { try parse(access.read(resolved)) }
+    }
+
+    /// Re-resolve and check the current location while applying. No content is
+    /// re-read: only the reviewed snapshot is applied. Keep access balanced even
+    /// when the config/state write fails, and retain no URL in persisted state.
+    func withValidatedConnection<T>(_ record: LocalSourceRecord, selectedURL: URL?, apply: () throws -> T) throws -> T {
+        let resolved = try resolve(record)
+        return try withAccess(to: resolved) {
+            if let selectedURL { try LocalSourceLocation.validate(selectedURL, excluding: reservedURLs) }
+            return try apply()
+        }
+    }
+
+    private func resolve(_ record: LocalSourceRecord) throws -> URL {
         try record.validate()
         let resolved: ResolvedLocalSource
         do { resolved = try access.resolve(record.bookmark) }
@@ -120,14 +142,17 @@ struct LocalPlanSource {
             throw LocalSourceAccess.sanitized(error) == .missing ? LocalSourceError.missing : .denied
         }
         guard !resolved.isStale else { throw LocalSourceError.stale }
-        return try withAccess(to: resolved.url) { try parse(access.read(resolved.url)) }
+        return resolved.url
     }
 
     private func withAccess<T>(to url: URL, _ read: () throws -> T) throws -> T {
         guard url.isFileURL else { throw LocalSourceError.unreadable }
         guard access.startAccess(url) else { throw LocalSourceError.denied }
         defer { access.stopAccess(url) }
-        do { return try read() }
+        do {
+            try LocalSourceLocation.validate(url, excluding: reservedURLs)
+            return try read()
+        }
         catch { throw LocalSourceAccess.sanitized(error) }
     }
 
@@ -163,12 +188,15 @@ struct LocalPlanPreview: Identifiable {
     let connection: LocalSourceRecord
     let isNewConnection: Bool
     let changes: PlanSourceChanges
+    // Selection URL is an in-memory safety check only, never persisted/exported.
+    let selectedURL: URL?
 
-    init(previousPlan: StudyPlan, plan: StudyPlan, connection: LocalSourceRecord, isNewConnection: Bool) {
+    init(previousPlan: StudyPlan, plan: StudyPlan, connection: LocalSourceRecord, isNewConnection: Bool, selectedURL: URL? = nil) {
         self.previousPlan = previousPlan
         self.plan = plan
         self.connection = connection
         self.isNewConnection = isNewConnection
         changes = PlanSourceChanges(from: previousPlan, to: plan)
+        self.selectedURL = selectedURL
     }
 }

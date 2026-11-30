@@ -14,6 +14,7 @@ final class SourceTestAccess {
     var stale = false
     var resolutionFails = false
     var resolutionError: Error?
+    var resolvedURL: URL?
     var bookmarkFails = false
     var readError: Error?
 
@@ -28,7 +29,7 @@ final class SourceTestAccess {
             resolve: { data in
                 if let error = self.resolutionError { throw error }
                 guard data == self.bookmark, !self.resolutionFails else { throw CocoaError(.fileReadCorruptFile) }
-                return ResolvedLocalSource(url: self.url, isStale: self.stale)
+                return ResolvedLocalSource(url: self.resolvedURL ?? self.url, isStale: self.stale)
             },
             startAccess: { _ in self.starts += 1; return self.granted },
             stopAccess: { _ in self.stops += 1 },

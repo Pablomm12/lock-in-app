@@ -135,6 +135,8 @@ struct AppModelSourceTests {
             model.previewSourceRefresh()
             #expect(model.sourceMessage == LocalSourceError.denied.localizedDescription)
             // Reselect uses the explicit file URL, not the revoked old capability.
+            // The replacement capability must itself resolve at apply time.
+            access.resolutionFails = false
             try connect(model, access)
             #expect(model.sourceMessage == nil)
         }

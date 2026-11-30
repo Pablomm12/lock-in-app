@@ -84,7 +84,9 @@ final class AppModel {
         self.now = now
         self.calendar = calendar
         sourceStore = LocalSourceStore(url: sourceURL ?? url.deletingPathExtension().appendingPathExtension("source.json"))
-        self.sourceAdapter = sourceAdapter
+        var protectedAdapter = sourceAdapter
+        protectedAdapter.reservedURLs += [url, focusURL, sourceStore.url]
+        self.sourceAdapter = protectedAdapter
         state = AppState(plan: .sample)
         do {
             if let saved = try store.load() { state = saved }
@@ -120,7 +122,7 @@ final class AppModel {
         sourcePreview = nil
         do {
             let (connection, plan) = try sourceAdapter.connect(to: url)
-            sourcePreview = LocalPlanPreview(previousPlan: state.plan, plan: plan, connection: connection, isNewConnection: true)
+            sourcePreview = LocalPlanPreview(previousPlan: state.plan, plan: plan, connection: connection, isNewConnection: true, selectedURL: url)
             sourceMessage = nil
         } catch { sourceFailed(error) }
     }
@@ -148,27 +150,29 @@ final class AppModel {
             return false
         }
         guard !storageBlocked else { return blockedWrite() }
-        if preview.isNewConnection {
-            do {
-                try sourceStore.replace(with: preview.connection)
-                sourceRecord = preview.connection
-                sourceConfigured = true
-            } catch { sourceFailed(error); return false }
-        }
-        let saved = mutate {
-            $0.plan = preview.plan
-            if !preview.plan.weeks.contains($0.selectedWeek) { $0.selectedWeek = preview.plan.weeks.first ?? 1 }
-            $0.completedTaskIDs.formIntersection(Set(preview.plan.tasks.map(\.id)))
-        }
-        guard saved else {
-            // Config and study state are separate atomic files, not a transaction.
-            sourceMessage = "The connection is saved, but your current plan was kept. Recover local study storage, then preview refresh again."
-            return false
-        }
-        sourcePreview = nil
-        sourceMessage = nil
-        notice = "Reviewed plan applied. Your source stays untouched."
-        return true
+        do {
+            return try sourceAdapter.withValidatedConnection(preview.connection, selectedURL: preview.selectedURL) {
+                if preview.isNewConnection {
+                    try sourceStore.replace(with: preview.connection)
+                    sourceRecord = preview.connection
+                    sourceConfigured = true
+                }
+                let saved = mutate {
+                    $0.plan = preview.plan
+                    if !preview.plan.weeks.contains($0.selectedWeek) { $0.selectedWeek = preview.plan.weeks.first ?? 1 }
+                    $0.completedTaskIDs.formIntersection(Set(preview.plan.tasks.map(\.id)))
+                }
+                guard saved else {
+                    // Config and study state are separate atomic files, not a transaction.
+                    sourceMessage = "The connection is saved, but your current plan was kept. Recover local study storage, then preview refresh again."
+                    return false
+                }
+                sourcePreview = nil
+                sourceMessage = nil
+                notice = "Reviewed plan applied. Your source stays untouched."
+                return true
+            }
+        } catch { sourceFailed(error); return false }
     }
 
     func disconnectSource() {
