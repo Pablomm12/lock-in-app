@@ -1,9 +1,12 @@
 # Validated study backup restore engine
 
-This is the Foundation engine for [issue #9](https://github.com/Pablomm12/lock-in-app/issues/9).
-The issue stays open until Settings file selection, preview, explicit replacement,
-AppModel reload, independent review and both Apple builds are integrated. This change
-does not supply the UI or claim native interaction acceptance.
+Settings now supplies JSON file selection, current/replacement comparison, explicit
+replacement confirmation and validated AppModel reload for [issue #9](https://github.com/Pablomm12/lock-in-app/issues/9).
+Canceling selection/review never applies the backup. Native dialog/sandbox/device
+interaction acceptance remains separate from automated model/build evidence.
+
+[Synthetic comparison render](images/restore.png) shows the read-only content in the
+Paper theme; it is an offscreen layout capture, not a verified native picker or dialog.
 
 ## Format and limits
 
@@ -114,12 +117,14 @@ durability guarantee. A crash during backup can leave a partial copy with origin
 state intact; a crash around atomic replacement can leave the old or new state and
 the retained copy. Recovery must inspect/reload, not infer success from a filename.
 
-## Narrow AppModel and Settings hooks for HQ
+## AppModel and Settings integration
 
-AppModel should own one engine for its existing `storeURL`, and a pending
-`BackupRestorePreview?`. Suggested hooks are `prepareRestore(fileURL:)`,
-`cancelRestorePreview()` and `confirmRestore()`, with observation/alerts in the app
-layer. Keep source #7's configuration and preview state independent.
+AppModel owns one engine for its existing `storeURL`, and a pending immutable preview
+wrapped in an identified `RestoreDraft`. Actions are `prepareRestore(fileURL:)`,
+`cancelRestorePreview(id:)` and `confirmRestore(id:)`. Old sheet identities cannot
+cancel/confirm a newer review. Settings uses one enum-driven sheet route for Markdown,
+source refresh and restore, avoiding competing presentation modifiers. Preparing or
+successfully applying restore clears the old source preview, not its saved connection.
 
 1. Settings supplies a JSON file importer; a canceled picker does nothing. Acquire
    security-scoped access for the selected file as needed and release it after the
@@ -143,12 +148,15 @@ layer. Keep source #7's configuration and preview state independent.
    clear pending confirmation, report no success, and block writes until a successful
    reload; in particular, `.replacementUnverified` may follow a completed replacement.
 
-HQ still needs AppModel tests for focus starting between preview/confirmation, paused
-and unlogged-completed focus refusal, picker/preview cancellation, successful model
-reload with unchanged idle focus/source metadata, stale preview after source refresh
-and play writes, failure notice clearing/blocking, and no imported-log recovery/replay.
-Then run the full suite, both Apple builds and independent review before merge/closing
-#9. Native dialogs, signed sandbox access and runtime acceptance are separate evidence.
+Eleven AppModel restore tests cover idle/first-launch restore, every begun focus state
+(running/paused/finished/logged), focus starting between review/confirmation,
+preview cancellation and old identities, sidecar/source preservation, stale source/play
+state, invalid selection/current data, uncertain replacement blocking and repaired reload.
+Imported logs never replay recovery. The combined source/restore tree passes 163 repository
+tests (83 core + 80 app model) and both unsigned Apple builds. Four synthetic content
+renders cover Paper/Night at 360/820-point widths. Independent full-feature review and
+current-head CI remain merge gates; native dialogs, signed access and runtime acceptance
+are not inferred from these tests or offscreen renders.
 
 ## Engine verification
 

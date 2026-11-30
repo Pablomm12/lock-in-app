@@ -44,7 +44,7 @@ Start in **Today → Import your plan**, or **Settings → Choose Markdown / Pas
 - **Plan:** week/track filters, local checkmarks and read-only imported completions.
 - **Progress:** XP, streak, seven-day activity chart and your study journal.
 - **Play:** manual League allowance and productive recovery.
-- **Settings:** Paper/Night appearance, Markdown import, targets/allowance, JSON export and confirmed local recovery.
+- **Settings:** Paper/Night appearance, Markdown import/connection, targets/allowance, JSON export, reviewed restore and confirmed local recovery.
 
 Focus supports 15/25/45/60-minute sessions with pause, resume and restart persistence. A finished timer counts only when explicitly logged, once. Manual study logs accept 1–480 minutes and an optional task/note. Checkmarks and logs are separate: each unique completed task earns 20 XP, and each valid study minute earns 1 XP. See [progress semantics](docs/domain.md).
 
@@ -63,7 +63,9 @@ The [synthetic sample](Apple/Examples/SyntheticPlan.md) is safe for demos and bu
 - [ ] #career Draft a fictional project summary
 ```
 
-Imported files are read only. This version reads a snapshot and never writes into a vault; reimport to refresh it. State and the focus timer use atomic local JSON files, with no cloud account or external runtime dependency. Export your state to keep a backup. JSON restore, bookmark refresh, private GitHub import, Keychain credentials, SwiftData/CloudKit sync, widgets, notifications, App Intents, Live Activities and opportunities tracking have explicit backlog issues.
+Imported files are read only. On Mac, connect a Markdown file in Settings to retain read-only access across launches, then preview and explicitly apply source refreshes. File/paste snapshot import remains available on both platforms. Sources are never written; see [connection behavior](docs/source-connection.md).
+
+State and the focus timer use atomic local JSON files, with no cloud account or external runtime dependency. Export a private JSON backup, then use **Restore a backup** to compare saved data before confirming replacement. Restore keeps an exact dated copy of existing data, preserves the current League obligation and weekly settings limit, and requires idle focus. Imported old logs earn no play recovery. See [restore behavior and limits](docs/backup-restore.md). Private GitHub import, Keychain credentials, SwiftData/CloudKit sync, widgets, notifications, App Intents, Live Activities and opportunities tracking remain milestone work.
 
 The Mac bundle and `swift run` may use different Application Support locations because the bundle is sandboxed. Use the same launch method when checking restart persistence. Exports contain plan text and study notes; keep personal exports private.
 
