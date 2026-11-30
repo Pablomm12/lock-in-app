@@ -63,7 +63,7 @@ struct AppShell: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "scope").font(.title).foregroundStyle(Palette.lime)
-                Text("lock in").font(.title2.weight(.semibold)).tracking(-0.8)
+                Text("lock in").font(.title2.weight(.semibold)).tracking(-0.8).foregroundStyle(.white.opacity(0.92))
             }.padding(24).padding(.top, 18)
             Text("A LITTLE, EVERY DAY").font(.system(.caption2, design: .monospaced)).tracking(1.5)
                 .foregroundStyle(Palette.muted).padding(.horizontal, 25).padding(.bottom, 34)
@@ -86,10 +86,10 @@ struct AppShell: View {
             Spacer()
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "leaf").foregroundStyle(Palette.lime)
-                Text("Build a practice.\nMake room to grow.").font(.callout).lineSpacing(4)
+                Text("Build a practice.\nMake room to grow.").font(.callout).lineSpacing(4).foregroundStyle(.white.opacity(0.85))
                 Text("Your pace is the right pace.").font(.caption).foregroundStyle(Palette.muted)
             }.padding(24)
-            Divider().overlay(Palette.line)
+            Rectangle().fill(Palette.line).frame(height: 1)
             Label("On this device", systemImage: "internaldrive").font(.caption)
                 .foregroundStyle(Palette.muted).padding(24)
         }

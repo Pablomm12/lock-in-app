@@ -17,6 +17,8 @@ Focus supports 15, 25, 45 and 60 minutes with start, pause, resume and confirmed
 
 State mutations become visible only after an atomic save succeeds. A failed save shows an actionable error and pauses further writes until a successful reload. Missing state starts with the synthetic core sample. Unreadable, corrupt or unsupported state and unreadable timer files are preserved and block changes. Settings offers retry and an explicitly confirmed recovery that copies existing local data files to unique `.backup` siblings before starting fresh. If recovery fails, backup copies remain and restoration is attempted. The app never uses imported Markdown as an output destination.
 
+Progress reset validates both records before writing, keeps the old timer until state saves, and restores the previous state if the timer save fails. If rollback itself cannot finish, it attempts to preserve the prior state in a `.reset.backup` sibling and reports the recovery requirement. Each file write is atomic; resetting the state and timer together is not a crash-atomic multi-file transaction. Abrupt process termination between those writes remains a limitation of this initial JSON implementation.
+
 The initial storage is versioned local JSON. CloudKit/SwiftData migration, widgets, notifications and Live Activities are separate milestones. Data export is a copy for safekeeping; this sprint does not implement JSON restore.
 
 ## Acceptance pass
@@ -32,3 +34,9 @@ Use only synthetic data and a disposable storage URL for automated model checks.
 7. Put invalid JSON at the disposable state or timer URL. Relaunch; changes must be blocked and original bytes preserved. Retry must fail visibly until repaired. Confirm recovery and verify original bytes exist in `.backup` files before fresh state is written.
 
 Build and verification evidence is recorded in the feature PR. Apple-target build status must be checked independently of the Foundation-only core suite.
+
+## Sprint validation boundary
+
+The feature passes the 48-test core suite and local native Xcode builds of both `LockIn-macOS` and `LockIn-iOS` (generic iOS Simulator, unsigned). The independent worker's 19 AppModel lifecycle and recovery tests also passed in a temporary combined validation copy after reset/error fixes; that test target ships in a separate PR. Offscreen `NSHostingView` renders were inspected for the full Mac shell, all four destinations, narrow cards and the manual study sheet. Local ignored artifacts are in `artifacts/ui-offscreen/`; these are layout evidence, not interactive acceptance. A Swift compiler crash in the CI toolchain was avoided by using explicit closures for main-actor binding setters.
+
+Actual window interactions, native open/save dialogs, VoiceOver behavior and iPhone text scaling still require the acceptance pass above. Native automation was blocked by a locked/asleep display; the local CoreSimulator service version also differs from Xcode's. Neither limitation prevents the generic Apple builds, and neither has been treated as a successful runtime check.

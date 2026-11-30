@@ -21,6 +21,13 @@ struct AppIssue: Identifiable {
     let message: String
 }
 
+private enum ResetError: LocalizedError {
+    case restoreBackup
+    var errorDescription: String? {
+        "The prior study state was preserved in a .reset.backup file beside app storage because rollback could not finish. Restore that copy before retrying loading."
+    }
+}
+
 /// The timer ID is also its check-in ID. A successful log is idempotent after relaunch.
 struct FocusRecord: Codable, Equatable {
     var id = UUID()
@@ -201,11 +208,46 @@ final class AppModel {
     }
 
     func resetProgress() {
+        guard !storageBlocked else { _ = blockedWrite(); return }
         var fresh = state
         fresh.completedTaskIDs = []
         fresh.checkIns = []
-        guard saveFocus(FocusRecord()) else { return }
-        if save(fresh) { notice = "Local study history reset. Your plan is ready for a fresh start." }
+        let freshFocus = FocusRecord()
+        do {
+            // Validate both originals before either write. Keep the timer untouched
+            // until the state write succeeds; publish memory only after both writes.
+            _ = try store.load()
+            let oldStateBytes = FileManager.default.fileExists(atPath: storeURL.path) ? try Data(contentsOf: storeURL) : nil
+            if FileManager.default.fileExists(atPath: focusURL.path) {
+                try validateFocus(JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL)))
+            }
+            try store.save(fresh)
+            do {
+                try writeFocus(freshFocus)
+            } catch {
+                // Atomic focus writes preserve the old timer on failure. Restore
+                // state too, so an unsuccessful reset never discards study history.
+                if let oldStateBytes {
+                    do { try oldStateBytes.write(to: storeURL, options: .atomic) }
+                    catch {
+                        // If storage cannot roll back, retain a recoverable copy.
+                        let backup = storeURL.appendingPathExtension("\(UUID().uuidString).reset.backup")
+                        try oldStateBytes.write(to: backup, options: .atomic)
+                        throw ResetError.restoreBackup
+                    }
+                } else {
+                    try FileManager.default.removeItem(at: storeURL)
+                }
+                throw error
+            }
+            state = fresh
+            focus = freshFocus
+            notice = "Local study history reset. Your plan is ready for a fresh start."
+        } catch {
+            storageBlocked = true
+            storageMessage = "Progress reset could not finish. Your timer has been preserved and changes are paused. Restore storage access, then retry loading."
+            report("Progress was not reset", "The active timer is unchanged. Check available space and file permissions before retrying. \(error.localizedDescription)")
+        }
     }
 
     func retryStorage() {
@@ -255,7 +297,10 @@ final class AppModel {
         }
     }
 
-    func report(_ title: String, _ message: String) { issue = AppIssue(title: title, message: message) }
+    func report(_ title: String, _ message: String) {
+        notice = nil
+        issue = AppIssue(title: title, message: message)
+    }
 
     @discardableResult private func mutate(_ change: (inout AppState) -> Void) -> Bool {
         guard !storageBlocked else { return blockedWrite() }
