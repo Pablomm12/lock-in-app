@@ -93,7 +93,11 @@ struct OpportunityEditorSheet: View {
             let record = try draft.opportunity()
             if model.saveOpportunity(record, isNew: initial.isNew) { dismiss() }
             else { errorMessage = model.issue?.message ?? "Your change could not be saved."; model.issue = nil }
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            model.report("Opportunity was not saved", error.localizedDescription)
+            errorMessage = error.localizedDescription
+            model.issue = nil
+        }
     }
 }
 
@@ -115,7 +119,7 @@ struct OpportunityEditorForm: View {
                 Picker("Stage", selection: $draft.stage) {
                     ForEach(OpportunityStage.allCases) { Text($0.title).tag($0) }
                 }
-                TextField("Role URL (optional)", text: $draft.roleURL).autocorrectionDisabled()
+                OpportunityURLField(title: "Role URL (optional)", text: $draft.roleURL)
             } header: { Text("The opportunity") } footer: {
                 Text("Company and role are required (120 and 160 characters). Links must use HTTP or HTTPS without sign-in details.")
             }
@@ -127,14 +131,15 @@ struct OpportunityEditorForm: View {
                 Text("Up to 500 characters. Dates are for your plans; earlier dates remain available.")
             }
             Section {
-                TextEditor(text: $draft.notes).frame(minHeight: 120).accessibilityLabel("Opportunity notes")
+                TextEditor(text: $draft.notes).scrollContentBackground(.hidden).background(Palette.surface)
+                    .frame(minHeight: 120).accessibilityLabel("Opportunity notes")
                 Text("\(draft.notes.count.formatted()) / 10,000 characters").font(.caption).foregroundStyle(Palette.muted)
             } header: { Text("Notes (optional)") }
             Section {
                 ForEach($draft.evidence) { $link in
                     VStack(alignment: .leading, spacing: 12) {
                         TextField("Evidence title", text: $link.title, axis: .vertical)
-                        TextField("Evidence URL", text: $link.url).autocorrectionDisabled()
+                        OpportunityURLField(title: "Evidence URL", text: $link.url)
                         Button("Remove link", role: .destructive) {
                             draft.evidence.removeAll { $0.id == link.id }
                         }.accessibilityLabel("Remove \(link.title.isEmpty ? "evidence link" : link.title)")
@@ -148,5 +153,20 @@ struct OpportunityEditorForm: View {
             }
         }
         .formStyle(.grouped).scrollContentBackground(.hidden).background(Palette.background)
+    }
+}
+
+private struct OpportunityURLField: View {
+    let title: String
+    @Binding var text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.caption).foregroundStyle(Palette.muted)
+            TextField("https://example.com", text: $text, axis: .vertical)
+                .labelsHidden().accessibilityLabel(title).autocorrectionDisabled()
+                #if os(iOS)
+                .keyboardType(.URL).textInputAutocapitalization(.never)
+                #endif
+        }.padding(.vertical, 4)
     }
 }

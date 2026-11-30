@@ -167,3 +167,28 @@ private func careerRecord() -> CareerOpportunity {
     draft.evidence[0].url = ""
     #expect(throws: OpportunityError.self) { try draft.opportunity() }
 }
+
+@Test @MainActor func opportunitySourceRefreshRetainsRecordsAndPrivateConfig() throws {
+    try withSourceFixture { f, access in
+        let model = AppModel(url: f.stateURL, now: { f.clock.date }, calendar: f.calendar, sourceAdapter: access.adapter)
+        let record = careerRecord()
+        #expect(model.saveOpportunity(record, isNew: true))
+        model.previewSourceConnection(to: access.url)
+        let connection = try #require(model.sourcePreview)
+        #expect(model.applySourcePreview(id: connection.id))
+        let configURL = f.directory.appendingPathComponent("state.source.json")
+        let configBytes = try Data(contentsOf: configURL)
+        let sourceBytes = Data((sourceMarkdown + "\n- [ ] #career A new synthetic step").utf8)
+        try sourceBytes.write(to: access.url)
+        model.previewSourceRefresh()
+        let refresh = try #require(model.sourcePreview)
+        #expect(model.applySourcePreview(id: refresh.id))
+        #expect(model.opportunities == [record])
+        #expect(f.makeModel().opportunities == [record])
+        #expect(try Data(contentsOf: access.url) == sourceBytes)
+        #expect(try Data(contentsOf: configURL) == configBytes)
+        let json = String(decoding: try #require(model.exportData()), as: UTF8.self)
+        #expect(!json.contains("synthetic-private-capability"))
+        #expect(!json.contains(access.url.path))
+    }
+}
