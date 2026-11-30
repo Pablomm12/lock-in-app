@@ -148,12 +148,12 @@ successfully applying restore clears the old source preview, not its saved conne
    clear pending confirmation, report no success, and block writes until a successful
    reload; in particular, `.replacementUnverified` may follow a completed replacement.
 
-Eleven AppModel restore tests cover idle/first-launch restore, every begun focus state
+Thirteen AppModel restore tests cover idle/first-launch restore, every begun focus state
 (running/paused/finished/logged), focus starting between review/confirmation,
 preview cancellation and old identities, sidecar/source preservation, stale source/play
 state, invalid selection/current data, uncertain replacement blocking and repaired reload.
-Imported logs never replay recovery. The combined source/restore tree passes 163 repository
-tests (83 core + 80 app model) and both unsigned Apple builds. Four synthetic content
+Imported logs never replay recovery. The combined source/restore tree passes 169 repository
+tests (83 core + 86 app model) and both unsigned Apple builds. Four synthetic content
 renders cover Paper/Night at 360/820-point widths. Independent full-feature review and
 current-head CI remain merge gates; native dialogs, signed access and runtime acceptance
 are not inferred from these tests or offscreen renders.
@@ -169,3 +169,9 @@ invalid/unreadable/missing stores, sidecar/source isolation and write/read fault
 An internal filesystem seam injects disk-full, damaged/unreadable rollback, concurrent
 writer and post-replacement reload faults reliably across CI permission environments;
 normal paths still use real temporary files and atomic writes. It is not public API.
+
+## Independent review follow-ups
+
+A delayed Settings sheet dismissal is bound to the route and identity captured for that presentation; it cannot cancel a newer restore, source or Markdown review. Four permanent regressions exercise the actual production binding, including cross-route changes. Source Cancel also carries its own preview ID.
+
+AppModel remembers when it has loaded or saved study data. If that known file disappears, restore refuses to treat the displayed progress as a fresh installation. Uncertain replacement requires a valid existing state on retry; missing data cannot silently publish starter state or remove a League obligation. Published state and write blocking remain until a valid reload or explicit recovery. Genuine never-saved first launch still restores normally. This knowledge is local to the running model, not a filesystem tamper-proofing claim.
