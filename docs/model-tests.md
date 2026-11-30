@@ -42,7 +42,9 @@ and backups are removed at teardown.
 - Failed state/timer saves preserve current memory and original bytes, report an
   issue, block writes, and must clear stale success notices. Failed focus logging
   can be retried after repair with the same UUID and no duplicate check-in.
-- Failed progress reset must preserve an active timer and its saved sidecar.
+- Failed progress reset must preserve an active timer and its saved sidecar when
+  state validation fails. A separate regression uses valid state/history and a
+  corrupt focus sidecar, checking both memory and both files remain unchanged.
 
 These are model behavior tests. They do not establish file-picker permission
 behavior, sheet confirmation/cancellation, view layout, accessibility, or iOS
@@ -56,6 +58,12 @@ After correcting the test's backup-URL comparison, `swift test --filter AppModel
 ran 19 model tests: 16 passed and three failed with four assertions. The full core
 suite passed all 48 tests. The three failures are the regressions listed below;
 all import, normal timing, export, corruption/retry, and exact-byte backup tests pass.
+Rebasing the unchanged suite onto UI `5c14532` fixed the failed-reset regression:
+48 core tests and 17 of 19 model tests passed, with the two stale-notice tests
+still red. The coordinator then requested one additional corrupt-focus reset test;
+the original regression assertions remain unchanged. No test relies on `chmod` or
+user permissions to induce a failure. Cross-file crash atomicity remains outside
+this suite; reported write/validation failure must preserve the affected values.
 
 1. `AppModel.resetProgress()` (`Sources/LockInApp/AppModel.swift:196`, especially
    lines 200–201) saves a fresh focus record before attempting the state save.

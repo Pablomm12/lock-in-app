@@ -234,4 +234,29 @@ struct AppModelRecoveryTests {
             #expect(try fixture.savedState().checkIns.map(\.id) == [id])
         }
     }
+
+    @Test func failedProgressResetWithCorruptFocusPreservesStateHistoryAndSidecar() throws {
+        try withModelFixture { fixture in
+            var initial = fixture.syntheticState()
+            initial.completedTaskIDs = ["local-task"]
+            initial.checkIns = [CheckIn(track: .security, date: fixture.clock.date, minutes: 20)]
+            try fixture.seed(initial)
+            let model = fixture.makeModel()
+            model.configureFocus(duration: 15, track: .go, taskID: "local-task", replaceTask: true)
+            model.toggleFocus()
+            fixture.clock.advance(60)
+            let before = model.focus
+            let stateBytes = try Data(contentsOf: fixture.stateURL)
+            let corruptFocus = Data("synthetic concurrent timer corruption".utf8)
+            try corruptFocus.write(to: fixture.focusURL)
+            model.resetProgress()
+            #expect(model.storageBlocked)
+            #expect(model.issue != nil)
+            #expect(model.state == initial)
+            #expect(model.focus == before)
+            #expect(model.notice == nil)
+            #expect(try Data(contentsOf: fixture.stateURL) == stateBytes)
+            #expect(try Data(contentsOf: fixture.focusURL) == corruptFocus)
+        }
+    }
 }
