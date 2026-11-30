@@ -50,6 +50,8 @@ Focus supports 15/25/45/60-minute sessions with pause, resume and restart persis
 
 League play starts with a 3-hour allowance. At the limit, the app marks play locked until 3 new productive hours earn another window. Settings offer 3/4/5 hours once per local Monday-based week; changes after play starts wait for the next earned window. Recovery clips work to after the lock and counts overlapping periods once. This is manual accountability, not game-client detection or OS blocking. See [the play rules](docs/play-balance.md).
 
+[Preview the Play screen](docs/images/play.png). Manual logs are estimated work periods; focus recovery uses its saved timed segments, so delaying a completed session's Log action does not turn old work into new recovery.
+
 The [synthetic sample](Apple/Examples/SyntheticPlan.md) is safe for demos and bug reports:
 
 ```markdown
