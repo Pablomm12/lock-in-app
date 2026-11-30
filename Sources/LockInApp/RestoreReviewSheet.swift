@@ -1,0 +1,78 @@
+import SwiftUI
+import LockInCore
+
+/// Read-only comparison; selecting a backup or rendering this view never applies it.
+struct RestorePreviewContent: View {
+    let preview: BackupRestorePreview
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            PageHeading(
+                eyebrow: "Your data, your choice",
+                title: "Review your backup.",
+                subtitle: "Restoring replaces your local plan, checkmarks, study history and weekly target."
+            )
+            AdaptiveColumns(forceStack: dynamicTypeSize.isAccessibilitySize) {
+                if let current = preview.current {
+                    RestoreSummaryCard(title: "Current saved data", summary: current)
+                } else {
+                    Surface {
+                        VStack(alignment: .leading, spacing: 14) {
+                            TerminalSectionHeader(title: "Current saved data", detail: "Local")
+                            DottedRule()
+                            Text("No study file is saved yet.").font(.headline)
+                            Text("The backup will become your saved plan and history.")
+                                .font(.callout).foregroundStyle(Palette.muted)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                RestoreSummaryCard(title: "After restoring", summary: preview.replacement)
+            }
+            Surface {
+                VStack(alignment: .leading, spacing: 14) {
+                    Label("What stays protected", systemImage: "lock.shield")
+                        .font(.headline).foregroundStyle(Palette.accent)
+                    Text(preview.retentionDescription).font(.callout)
+                    Text("Saved local checkmarks may include tasks from an earlier plan. Only tasks in the restored plan count toward completion.")
+                        .font(.caption).foregroundStyle(Palette.muted)
+                }
+            }
+            Text("Cancel keeps your current data untouched. You will confirm again before anything is replaced.")
+                .font(.callout).foregroundStyle(Palette.muted)
+        }
+    }
+}
+
+private struct RestoreSummaryCard: View {
+    let title: String
+    let summary: BackupRestoreSummary
+
+    var body: some View {
+        Surface {
+            VStack(alignment: .leading, spacing: 14) {
+                TerminalSectionHeader(title: title, detail: "Study data")
+                DottedRule()
+                Text(summary.planTitle).font(.headline).fixedSize(horizontal: false, vertical: true)
+                row("Tasks", value: summary.taskCount)
+                row("Completed tasks", value: summary.completedTaskCount)
+                row("Saved local checkmarks", value: summary.savedCompletionCount)
+                row("Study sessions", value: summary.logCount)
+                row("Saved minutes", value: summary.loggedMinutes)
+                row("Plan weeks", value: summary.weeks.count)
+                row("Selected week", value: summary.selectedWeek)
+                row("Weekly target (minutes)", value: summary.weeklyGoalMinutes)
+            }.frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func row(_ label: String, value: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).foregroundStyle(Palette.muted)
+            Spacer(minLength: 4)
+            Text(value.formatted()).monospacedDigit().multilineTextAlignment(.trailing)
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+}
