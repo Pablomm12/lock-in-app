@@ -22,6 +22,11 @@ struct AppIssue: Identifiable {
     let message: String
 }
 
+struct RestoreDraft: Identifiable {
+    let id = UUID()
+    let preview: BackupRestorePreview
+}
+
 private enum ResetError: LocalizedError {
     case restoreBackup
     var errorDescription: String? {
@@ -61,6 +66,7 @@ final class AppModel {
     private(set) var storageBlocked = false
     private(set) var storageMessage = ""
     private(set) var notice: String?
+    private(set) var restoreDraft: RestoreDraft?
     private(set) var sourceConfigured = false
     private(set) var sourceMessage: String?
     private(set) var sourcePreview: LocalPlanPreview?
@@ -72,17 +78,20 @@ final class AppModel {
     @ObservationIgnored private let focusURL: URL
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let restoreEngine: BackupRestore
     @ObservationIgnored private let sourceStore: LocalSourceStore
     @ObservationIgnored private let sourceAdapter: LocalPlanSource
     @ObservationIgnored private var sourceRecord: LocalSourceRecord?
 
     init(url: URL = StateStore.defaultURL, now: @escaping () -> Date = { .now }, calendar: Calendar = .current,
-         sourceURL: URL? = nil, sourceAdapter: LocalPlanSource = LocalPlanSource()) {
+         sourceURL: URL? = nil, sourceAdapter: LocalPlanSource = LocalPlanSource(),
+         restoreEngine: BackupRestore? = nil) {
         storeURL = url
         focusURL = url.deletingPathExtension().appendingPathExtension("focus.json")
         store = StateStore(url: url)
         self.now = now
         self.calendar = calendar
+        self.restoreEngine = restoreEngine ?? BackupRestore(storeURL: url)
         sourceStore = LocalSourceStore(url: sourceURL ?? url.deletingPathExtension().appendingPathExtension("source.json"))
         var protectedAdapter = sourceAdapter
         protectedAdapter.reservedURLs += [url, focusURL, sourceStore.url]
@@ -364,6 +373,71 @@ final class AppModel {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             return try encoder.encode(state)
         } catch { report("Export could not be prepared", "Try again. \(error.localizedDescription)"); return nil }
+    }
+
+    var canRestoreBackup: Bool { !storageBlocked && !focus.hasStarted }
+
+    func prepareRestore(fileURL: URL) {
+        notice = nil
+        restoreDraft = nil
+        guard restoreAllowed() else { return }
+        let scoped = fileURL.startAccessingSecurityScopedResource()
+        defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
+        do {
+            let preview = try restoreEngine.preview(fileURL: fileURL)
+            sourcePreview = nil
+            restoreDraft = RestoreDraft(preview: preview)
+        } catch { restoreFailed(error) }
+    }
+
+    func cancelRestorePreview(id: UUID? = nil) {
+        if id == nil || restoreDraft?.id == id { restoreDraft = nil }
+    }
+
+    @discardableResult
+    func confirmRestore(id: UUID) -> Bool {
+        notice = nil
+        guard let draft = restoreDraft, draft.id == id else {
+            report("Review a backup first", "This review is no longer current. Choose the backup again before restoring.")
+            return false
+        }
+        guard restoreAllowed() else { restoreDraft = nil; return false }
+        do {
+            // All state writers use this actor; no suspension between the guards and apply.
+            let receipt = try restoreEngine.apply(draft.preview, at: now())
+            state = receipt.state
+            restoreDraft = nil
+            sourcePreview = nil
+            issue = nil
+            notice = receipt.rollbackFileName.map { "Backup restored. Your previous study data is kept in \($0)." }
+                ?? "Backup restored. Your plan and study history are ready."
+            return true
+        } catch {
+            restoreDraft = nil
+            restoreFailed(error)
+            return false
+        }
+    }
+
+    private func restoreAllowed() -> Bool {
+        guard !storageBlocked else { _ = blockedWrite(); return false }
+        guard !focus.hasStarted else {
+            report("Finish your focus session first", "Log completed focus and choose New session, or discard the current session before restoring. Your timer has not changed.")
+            return false
+        }
+        return true
+    }
+
+    private func restoreFailed(_ error: Error) {
+        notice = nil
+        let failure = error as? BackupRestoreError
+        switch failure {
+        case .existingStateUnavailable, .replacementFailed, .replacementUnverified:
+            storageBlocked = true
+            storageMessage = failure?.localizedDescription ?? "Retry loading local data before making changes."
+        default: break
+        }
+        report("Backup was not restored", failure?.localizedDescription ?? "The selected backup could not be restored. Your existing backups are kept.")
     }
 
     func resetProgress() {

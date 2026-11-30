@@ -7,6 +7,17 @@ private struct ImportDraft: Identifiable {
     let markdown: String
 }
 
+private enum SettingsReview: Identifiable {
+    case plan(ImportDraft), source(LocalPlanPreview), restore(RestoreDraft)
+    var id: UUID {
+        switch self {
+        case let .plan(value): value.id
+        case let .source(value): value.id
+        case let .restore(value): value.id
+        }
+    }
+}
+
 private struct JSONExport: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
     let data: Data
@@ -23,6 +34,7 @@ struct SettingsView: View {
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .paper
     @State private var importing = false
     @State private var connectingSource = false
+    @State private var restoring = false
     @State private var draft: ImportDraft?
     @State private var exportDocument: JSONExport?
     @State private var exporting = false
@@ -56,9 +68,21 @@ struct SettingsView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.text, .plainText], allowsMultipleSelection: false) { result in
             readMarkdown(result)
         }
-        .sheet(item: $draft) { draft in ImportPlanSheet(model: model, markdown: draft.markdown) }
-        .sheet(item: Binding(get: { model.sourcePreview }, set: { if $0 == nil { model.cancelSourcePreview() } })) { preview in
-            SourcePlanReviewSheet(model: model, preview: preview)
+        .sheet(item: reviewBinding) { review in
+            switch review {
+            case let .plan(draft): ImportPlanSheet(model: model, markdown: draft.markdown)
+            case let .source(preview): SourcePlanReviewSheet(model: model, preview: preview)
+            case let .restore(draft): RestoreReviewSheet(model: model, draft: draft)
+            }
+        }
+        .fileImporter(isPresented: $restoring, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                draft = nil
+                model.prepareRestore(fileURL: url)
+            } catch {
+                if !isCancellation(error) { model.report("Backup could not be opened", "Choose a readable Lock In JSON backup and try again.") }
+            }
         }
         .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "Lock-In-data") { result in
             switch result {
@@ -86,6 +110,20 @@ struct SettingsView: View {
             Button("Disconnect source", role: .destructive) { model.disconnectSource() }
             Button("Keep connected", role: .cancel) { }
         } message: { Text("This removes only the private saved file connection. Your imported plan, checkmarks, study history and League balance are kept. The source file stays untouched.") }
+    }
+
+    private var reviewBinding: Binding<SettingsReview?> {
+        Binding(get: {
+            if let restore = model.restoreDraft { return .restore(restore) }
+            if let source = model.sourcePreview { return .source(source) }
+            return draft.map(SettingsReview.plan)
+        }, set: { review in
+            if review == nil {
+                draft = nil
+                model.cancelRestorePreview()
+                model.cancelSourcePreview()
+            }
+        })
     }
 
     private var appearanceSettings: some View {
@@ -203,6 +241,12 @@ struct SettingsView: View {
                     .font(.callout).foregroundStyle(Palette.muted)
                 Button { confirmingExport = true } label: { Label("Export data…", systemImage: "square.and.arrow.up") }
                     .buttonStyle(QuietButtonStyle()).disabled(model.storageBlocked)
+                Button { restoring = true } label: { Label("Restore a backup…", systemImage: "arrow.counterclockwise") }
+                    .buttonStyle(QuietButtonStyle()).disabled(!model.canRestoreBackup)
+                Text(model.focus.hasStarted
+                     ? "Log completed focus and choose New session, or discard the current session before restoring."
+                     : "Review a JSON backup before replacing study data. Your League obligations stay protected.")
+                    .font(.caption).foregroundStyle(Palette.muted)
                 if exportSucceeded { Label("Data exported successfully", systemImage: "checkmark.circle").font(.caption).foregroundStyle(Palette.lime) }
                 DottedRule()
                 Button("Reset local progress…", role: .destructive) { confirmingReset = true }.disabled(model.storageBlocked)

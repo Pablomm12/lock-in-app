@@ -1,6 +1,42 @@
 import SwiftUI
 import LockInCore
 
+struct RestoreReviewSheet: View {
+    let model: AppModel
+    let draft: RestoreDraft
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingRestore = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView { RestorePreviewContent(preview: draft.preview).padding(24) }
+                .background(Palette.background)
+                .navigationTitle("Review backup")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { model.cancelRestorePreview(id: draft.id); dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Restore…") { confirmingRestore = true }
+                            .disabled(!model.canRestoreBackup || model.restoreDraft?.id != draft.id)
+                    }
+                }
+        }
+        .confirmationDialog("Replace your study data?", isPresented: $confirmingRestore, titleVisibility: .visible) {
+            Button("Restore reviewed backup", role: .destructive) {
+                if model.confirmRestore(id: draft.id) { dismiss() }
+            }
+            Button("Keep reviewing", role: .cancel) { }
+        } message: {
+            Text("This replaces your plan, checkmarks, study history and weekly target. A copy of existing saved data is kept first. Current League obligations, focus and the connected source stay protected.")
+        }
+        .terminalAppearance()
+        #if os(macOS)
+        .frame(width: 760, height: 720)
+        #endif
+    }
+}
+
 /// Read-only comparison; selecting a backup or rendering this view never applies it.
 struct RestorePreviewContent: View {
     let preview: BackupRestorePreview
