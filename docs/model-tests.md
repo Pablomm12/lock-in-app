@@ -85,7 +85,7 @@ The test branch remains stacked on `Pablomm12/feat-native-app` until the
 coordinator retargets it. Final verification and the UI revision tested are
 recorded in the pull request.
 
-## Final verification
+## Verification before final review
 
 On UI parent `ee8a36c55b50e9ac4860953a929811475994e03d`, `swift test` passes
 all 48 core tests and all 20 model tests. Both reset-failure regressions and both
@@ -93,3 +93,30 @@ stale-success-notice regressions are green. The three test source files are
 unchanged from the 20-test run that still reproduced the stale notices; only
 the production UI dependency changed. `git diff --check` also passes. No iOS
 build or UI interaction coverage is claimed by these model tests.
+
+## Final-review regressions
+
+Two additional tests in `AppModelReviewRegressionTests` leave all earlier test
+source files unchanged:
+
+- `rejectedFocusRecordNeverReplacesTheSafeDefaultVisibleToViews` writes a sidecar
+  with a valid nested 25-minute session but an outer duration of `Int.max`.
+  Storage must block, retain both files byte for byte, and keep a safe default
+  focus record visible to views. On UI `ee8a36c`, initialization assigns the
+  rejected record before validating it (`AppModel.swift:73–74`), leaving an
+  unsafe duration exposed to the focus panel's multiplication by 60. The test
+  checks the safe value without performing the potentially crashing arithmetic.
+- `recentDaysCountEachLogOnceAcrossSantiagoMidnightDSTChange` injects
+  `America/Santiago`, now `2026-09-07T15:00:00Z`, and one 20-minute check-in at
+  `2026-09-07T03:30:00Z`. The seven chart buckets must total 20 minutes and have
+  unique, ordered calendar-day identities. On UI `ee8a36c`, adding one day to a
+  shifted midnight creates overlapping ranges (`AppModel.swift:95–100`), so the
+  chart counts 40 minutes while the summary reports 20.
+
+The coordinator verified all **48 core and 22 app model tests** against the
+prepared production fixes, published in UI `029e92f`. Both final-review
+regressions pass without changing the original test sources. The model now
+validates a local decoded focus candidate before publishing it; the panel also
+bounds display arithmetic. Recent-day buckets use actual calendar intervals and
+the same valid-log rules as the summary. This remains model evidence, not live
+UI or signed-sandbox acceptance.
