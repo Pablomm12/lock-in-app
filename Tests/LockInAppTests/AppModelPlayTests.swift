@@ -5,6 +5,45 @@ import LockInCore
 
 @Suite @MainActor
 struct AppModelPlayTests {
+    @Test func focusResumeAfterClockRollbackDoesNotBlockValidStorageOrOverlapWork() throws {
+        try withModelFixture { fixture in
+            let model = fixture.makeModel()
+            model.toggleFocus()
+            fixture.clock.advance(600)
+            model.toggleFocus()
+            let previousEnd = try #require(model.focus.productiveIntervals?.last?.end)
+            fixture.clock.advance(-60)
+            model.toggleFocus()
+            #expect(!model.storageBlocked)
+            #expect(model.focus.session.isRunning)
+            #expect(model.focus.productiveStartedAt == previousEnd)
+            fixture.clock.advance(900)
+            model.logFinishedFocus()
+            #expect(!model.storageBlocked)
+            #expect(model.state.checkIns.count == 1)
+            #expect(fixture.makeModel().state.checkIns.count == 1)
+        }
+    }
+
+    @Test func mismatchedProductiveDeadlineIsRejectedWithoutPublishingOrCrediting() throws {
+        try withModelFixture { fixture in
+            let model = fixture.makeModel()
+            model.configureFocus(duration: 60)
+            model.toggleFocus()
+            var mismatched = model.focus
+            mismatched.productiveStartedAt = fixture.clock.date.addingTimeInterval(10_800)
+            mismatched.productiveDeadline = fixture.clock.date.addingTimeInterval(14_400)
+            try fixture.writeFocus(mismatched)
+            let original = try Data(contentsOf: fixture.focusURL)
+            fixture.clock.advance(14_400)
+            let restored = fixture.makeModel()
+            #expect(restored.storageBlocked)
+            #expect(restored.focus.productiveStartedAt == nil)
+            #expect(restored.state.checkIns.isEmpty)
+            #expect(try Data(contentsOf: fixture.focusURL) == original)
+        }
+    }
+
     @Test func delayedPreLockFocusCannotBeBankedAsNewRecovery() throws {
         try withModelFixture { fixture in
             let model = fixture.makeModel()

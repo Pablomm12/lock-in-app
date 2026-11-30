@@ -198,9 +198,16 @@ final class AppModel {
         } else {
             if next.productiveIntervals == nil { next.productiveIntervals = [] }
             next.session.start(at: date)
+            guard let deadline = next.session.scheduledEndDate else {
+                report("Focus could not start", "Check the device clock and try again.")
+                return
+            }
             next.hasStarted = true
-            next.productiveStartedAt = date
-            next.productiveDeadline = next.session.scheduledEndDate
+            // A backward clock adjustment must neither overlap prior recorded
+            // work nor turn a normal resume into a storage-corruption error.
+            let start = max(date, next.productiveIntervals?.last?.end ?? date)
+            next.productiveStartedAt = deadline > start ? start : nil
+            next.productiveDeadline = deadline > start ? deadline : nil
         }
         saveFocus(next)
     }
@@ -225,7 +232,7 @@ final class AppModel {
             state.checkIns.append(checkIn)
             if var balance = state.playBalance {
                 for interval in ended.productiveIntervals ?? [] {
-                    try? balance.creditWork(from: interval.start, to: interval.end, now: now())
+                    _ = try? balance.creditWork(from: interval.start, to: interval.end, now: now())
                 }
                 state.playBalance = balance
             }
@@ -450,6 +457,7 @@ final class AppModel {
         if let start = record.productiveStartedAt, let deadline = record.productiveDeadline {
             guard start.timeIntervalSinceReferenceDate.isFinite, deadline.timeIntervalSinceReferenceDate.isFinite,
                   deadline > start, record.session.isRunning,
+                  deadline == record.session.scheduledEndDate,
                   previousEnd.map({ start >= $0 }) ?? true else { throw CocoaError(.fileReadCorruptFile) }
             seconds += deadline.timeIntervalSince(start)
         } else if record.productiveStartedAt != nil || record.productiveDeadline != nil { throw CocoaError(.fileReadCorruptFile) }
