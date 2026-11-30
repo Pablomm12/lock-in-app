@@ -20,6 +20,7 @@ private struct JSONExport: FileDocument {
 
 struct SettingsView: View {
     let model: AppModel
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .paper
     @State private var importing = false
     @State private var draft: ImportDraft?
     @State private var exportDocument: JSONExport?
@@ -32,6 +33,7 @@ struct SettingsView: View {
     var body: some View {
         PageScroll {
             PageHeading(eyebrow: "Make room for your rhythm", title: "A practice that fits you.", subtitle: "Your plan, your pace, your data.")
+            appearanceSettings
             if model.storageBlocked { recovery }
             planImport
             target
@@ -72,6 +74,20 @@ struct SettingsView: View {
             Button("Back up and recover", role: .destructive) { model.backupAndRecover() }
             Button("Keep files untouched", role: .cancel) { }
         } message: { Text("Lock In will first copy its local data files to unique .backup files beside app storage, then create a fresh starter plan. Existing backups are kept. This never touches imported Markdown.") }
+    }
+
+    private var appearanceSettings: some View {
+        Surface {
+            VStack(alignment: .leading, spacing: 18) {
+                TerminalSectionHeader(title: "Your display", detail: "Appearance")
+                DottedRule()
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                }.pickerStyle(.segmented)
+                Text("Paper for a warm page. Night for a quiet screen. Your choice stays on this device.")
+                    .font(.callout).foregroundStyle(Palette.muted)
+            }
+        }
     }
 
     private var recovery: some View {
@@ -139,7 +155,7 @@ struct SettingsView: View {
                 Button { confirmingExport = true } label: { Label("Export data…", systemImage: "square.and.arrow.up") }
                     .buttonStyle(QuietButtonStyle()).disabled(model.storageBlocked)
                 if exportSucceeded { Label("Data exported successfully", systemImage: "checkmark.circle").font(.caption).foregroundStyle(Palette.lime) }
-                Divider().overlay(Palette.line)
+                DottedRule()
                 Button("Reset local progress…", role: .destructive) { confirmingReset = true }.disabled(model.storageBlocked)
                 Text("You'll confirm before anything is removed.").font(.caption).foregroundStyle(Palette.muted)
             }
@@ -198,7 +214,8 @@ private struct ImportPlanSheet: View {
                     Text("Paste Markdown with weekly headings and tagged checkboxes.").font(.callout).foregroundStyle(Palette.muted)
                     TextEditor(text: $markdown).font(.system(.body, design: .monospaced))
                         .scrollContentBackground(.hidden).padding(12)
-                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Palette.surface)
+                        .overlay { Rectangle().strokeBorder(Palette.line) }
                         .accessibilityLabel("Markdown plan contents")
                     if let validationMessage { Text(validationMessage).font(.callout).foregroundStyle(.orange) }
                     Text("Supported tracks: #agentic, #security, #sysdesign, #go, #career. Only recognized tasks are imported; review the preview.")
@@ -221,7 +238,7 @@ private struct ImportPlanSheet: View {
             }
             Button("Keep reviewing", role: .cancel) { }
         } message: { Text("Study history is kept. Local checkmarks are kept only for matching task IDs. This reads a copy and never modifies your source.") }
-        .tint(Palette.lime).preferredColorScheme(.dark)
+        .terminalAppearance()
         #if os(macOS)
         .frame(width: 650, height: 670)
         #endif

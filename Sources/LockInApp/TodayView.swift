@@ -12,7 +12,7 @@ struct TodayView: View {
                 HStack(alignment: .top, spacing: 24) {
                     heading.fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
-                    WeekPicker(model: model).padding(.top, 35)
+                    WeekPicker(model: model)
                 }
                 VStack(alignment: .leading, spacing: 20) { heading; WeekPicker(model: model) }
             }
@@ -29,7 +29,7 @@ struct TodayView: View {
                     .font(.callout).foregroundStyle(Palette.lime)
                     .accessibilityAddTraits(.updatesFrequently)
             }
-            TrackRings(model: model)
+            TrackReadouts(model: model)
             AdaptiveColumns(forceStack: typeSize.isAccessibilitySize) {
                 VStack(spacing: 20) {
                     nextStep
@@ -46,7 +46,7 @@ struct TodayView: View {
     }
 
     private var heading: some View {
-        PageHeading(eyebrow: "Your next chapter", title: "A fresh start, right here.", subtitle: "One small step is enough to begin. Let's make space for it.")
+        PageHeading(eyebrow: "Today / Your next chapter", title: "One step. Then the next.", subtitle: "One small step is enough to begin. Let's make space for it.")
     }
 
     @ViewBuilder private var starterPlanContent: some View {
@@ -60,11 +60,8 @@ struct TodayView: View {
     private var nextStep: some View {
         Surface {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Eyebrow(text: "The next small step")
-                    Spacer()
-                    Image(systemName: "arrow.up.right").foregroundStyle(Palette.muted)
-                }
+                TerminalSectionHeader(title: "Next small step", detail: "01 / Focus")
+                DottedRule()
                 if let task = model.nextTask {
                     TrackBadge(track: task.track)
                     Text(task.title).font(.title2.weight(.medium)).fixedSize(horizontal: false, vertical: true)
@@ -75,7 +72,7 @@ struct TodayView: View {
                         VStack(alignment: .leading, spacing: 10) { taskButtons(task) }
                     }
                 } else {
-                    Image(systemName: "checkmark.seal").font(.largeTitle).foregroundStyle(Palette.lime)
+                    PixelGlyph(kind: .check).frame(width: 60, height: 60).foregroundStyle(Palette.accent)
                     Text("Room to breathe.").font(.title2.weight(.medium))
                     Text("This week's tasks are complete. Revisit something you enjoyed, or choose another week.")
                         .foregroundStyle(Palette.muted)
@@ -96,24 +93,28 @@ struct TodayView: View {
         Surface {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image(systemName: "flag.checkered").foregroundStyle(Palette.lime)
+                    PixelGlyph(kind: .flag).frame(width: 28, height: 28).foregroundStyle(Palette.accent)
                     Eyebrow(text: "Weekly boss")
                     Spacer()
                     Text("W\(model.state.selectedWeek)").font(.system(.caption, design: .monospaced)).foregroundStyle(Palette.muted)
                 }
                 if let task = model.weeklyBoss {
                     Text(task.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Text("Your week's closing milestone").font(.caption).foregroundStyle(Palette.muted)
-                        Spacer()
-                        Label(model.isCompleted(task) ? "Done" : "In your plan", systemImage: model.isCompleted(task) ? "checkmark.circle.fill" : "circle")
-                            .font(.caption).foregroundStyle(task.track.color)
+                    ViewThatFits(in: .horizontal) {
+                        HStack { bossStatus(task) }
+                        VStack(alignment: .leading, spacing: 10) { bossStatus(task) }
                     }
                 } else {
                     Text("Import a plan to choose your next milestone.").foregroundStyle(Palette.muted)
                 }
             }
         }
+    }
+
+    @ViewBuilder private func bossStatus(_ task: PlanTask) -> some View {
+        Text("Your week's closing milestone").font(.caption).foregroundStyle(Palette.muted)
+        Label(model.isCompleted(task) ? "Done" : "In your plan", systemImage: model.isCompleted(task) ? "checkmark.square.fill" : "square")
+            .font(.caption).foregroundStyle(task.track.color)
     }
 
     private var weeklyRhythm: some View {
@@ -129,10 +130,12 @@ struct TodayView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) { weeklyMinutes(summary.weeklyMinutes) }
                     VStack(alignment: .leading, spacing: 6) { weeklyMinutes(summary.weeklyMinutes) }
                 }
-                SwiftUI.ProgressView(value: min(1, Double(summary.weeklyMinutes) / Double(max(1, model.state.weeklyGoalMinutes))))
-                    .tint(Palette.lime)
-                    .accessibilityLabel("Weekly study target")
-                    .accessibilityValue("\(summary.weeklyMinutes) of \(model.state.weeklyGoalMinutes) minutes")
+                VStack(spacing: 0) {
+                    SegmentedMeter(fraction: Double(summary.weeklyMinutes) / Double(max(1, model.state.weeklyGoalMinutes)))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Weekly study target")
+                .accessibilityValue("\(summary.weeklyMinutes) of \(model.state.weeklyGoalMinutes) minutes")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 24) { rhythmMetrics(xp: summary.totalXP, streak: summary.streak) }
                     VStack(alignment: .leading, spacing: 12) { rhythmMetrics(xp: summary.totalXP, streak: summary.streak) }
@@ -152,7 +155,7 @@ struct TodayView: View {
     }
 }
 
-struct TrackRings: View {
+struct TrackReadouts: View {
     let model: AppModel
     var body: some View {
         EvenGrid(minimumWidth: 118, maximumColumns: 5) {
@@ -160,17 +163,19 @@ struct TrackRings: View {
                 let tasks = model.weekTasks.filter { $0.track == track }
                 let completed = tasks.filter { model.isCompleted($0) }.count
                 let fraction = model.summary.trackProgress[track] ?? 0
-                VStack(spacing: 14) {
-                    ZStack {
-                        Ring(fraction: fraction, color: track.color)
-                        Image(systemName: track.symbol).font(.title3).foregroundStyle(track.color)
-                    }.frame(width: 62, height: 62)
-                    Text(track.shortTitle).font(.caption.weight(.medium)).multilineTextAlignment(.center)
-                    Text("\(completed) / \(tasks.count)").font(.system(.caption2, design: .monospaced)).foregroundStyle(Palette.muted)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Image(systemName: track.symbol).font(.callout).foregroundStyle(track.color)
+                        Spacer(minLength: 0)
+                        Text(String(format: "%02d", completed)).font(.title2.weight(.semibold)).foregroundStyle(track.color)
+                    }
+                    Text(track.shortTitle).font(.caption.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    SegmentedMeter(fraction: fraction, color: track.color, segments: 10)
+                    Text("\(completed) / \(tasks.count) tasks").font(.system(.caption2, design: .monospaced)).foregroundStyle(Palette.muted)
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 22).padding(.horizontal, 8)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Palette.line) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(14)
+                .background(Palette.surface)
+                .overlay { Rectangle().strokeBorder(Palette.line) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(track.title), \(completed) of \(tasks.count) tasks complete in week \(model.state.selectedWeek)")
             }

@@ -6,8 +6,6 @@ struct LockInApp: App {
     var body: some Scene {
         WindowGroup {
             AppShell(model: model)
-                .preferredColorScheme(.dark)
-                .tint(Palette.lime)
         }
         #if os(macOS)
         .defaultSize(width: 1240, height: 850)

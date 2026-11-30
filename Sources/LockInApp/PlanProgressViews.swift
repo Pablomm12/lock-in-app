@@ -11,17 +11,13 @@ struct PlanView: View {
     var body: some View {
         PageScroll {
             PageHeading(eyebrow: "A direction, not a deadline", title: "Make it your practice.", subtitle: model.state.plan.title)
-            HStack {
-                WeekPicker(model: model)
-                Spacer()
-                Text("\(model.weekTasks.filter { model.isCompleted($0) }.count) of \(model.weekTasks.count) complete")
-                    .font(.caption).foregroundStyle(Palette.muted)
+            ViewThatFits(in: .horizontal) {
+                HStack { weekSummary }
+                VStack(alignment: .leading, spacing: 12) { weekSummary }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    filterButton(nil)
-                    ForEach(Track.allCases) { track in filterButton(track) }
-                }
+            EvenGrid(minimumWidth: 130, maximumColumns: 6, spacing: 8) {
+                filterButton(nil)
+                ForEach(Track.allCases) { track in filterButton(track) }
             }
             if tasks.isEmpty {
                 ContentUnavailableView("A little room to explore", systemImage: "leaf", description: Text("No tasks for this track in the selected week. Choose another track or import a plan in Settings."))
@@ -41,13 +37,21 @@ struct PlanView: View {
     private func filterButton(_ track: Track?) -> some View {
         Button { filter = track } label: {
             HStack(spacing: 7) {
-                if let track { Circle().fill(track.color).frame(width: 6, height: 6) }
+                if let track { Rectangle().fill(track.color).frame(width: 6, height: 6) }
                 Text(track?.shortTitle ?? "All tracks")
             }
             .font(.caption.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 11)
-            .foregroundStyle(filter == track ? Palette.background : Color.primary)
-            .background(filter == track ? Palette.lime : Palette.surface, in: Capsule())
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(filter == track ? Palette.background : Palette.ink)
+            .background(filter == track ? Palette.lime : Palette.surface)
+            .overlay { Rectangle().strokeBorder(Palette.line) }
         }.buttonStyle(.plain).accessibilityAddTraits(filter == track ? .isSelected : [])
+    }
+
+    @ViewBuilder private var weekSummary: some View {
+        WeekPicker(model: model)
+        Text("\(model.weekTasks.filter { model.isCompleted($0) }.count) of \(model.weekTasks.count) complete")
+            .font(.caption).foregroundStyle(Palette.muted)
     }
 }
 
@@ -61,7 +65,7 @@ struct TaskRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             Button(action: toggle) {
-                Image(systemName: completed ? "checkmark.circle.fill" : "circle")
+                Image(systemName: completed ? "checkmark.square.fill" : "square")
                     .font(.title2).foregroundStyle(completed ? task.track.color : Palette.muted)
                     .frame(minWidth: 44, minHeight: 44)
             }
@@ -71,9 +75,9 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(task.title).font(.body.weight(.medium)).foregroundStyle(completed ? Palette.muted : Color.primary)
                     .strikethrough(completed, color: Palette.muted.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    TrackBadge(track: task.track)
-                    if task.sourceCompleted { Text("From source").font(.caption2).foregroundStyle(Palette.muted) }
+                ViewThatFits(in: .horizontal) {
+                    HStack { taskMetadata }
+                    VStack(alignment: .leading, spacing: 8) { taskMetadata }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
             Button(action: focus) {
@@ -81,8 +85,13 @@ struct TaskRow: View {
             }.buttonStyle(.plain).foregroundStyle(Palette.muted).disabled(writesBlocked)
                 .accessibilityLabel("Focus on \(task.title)").help("Set as focus task")
         }
-        .padding(16).background(Palette.surface, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.line) }
+        .padding(12).background(Palette.surface)
+        .overlay { Rectangle().strokeBorder(Palette.line) }
+    }
+
+    @ViewBuilder private var taskMetadata: some View {
+        TrackBadge(track: task.track)
+        if task.sourceCompleted { Text("From source").font(.caption2).foregroundStyle(Palette.muted) }
     }
 }
 
@@ -108,20 +117,17 @@ struct ProgressViewScreen: View {
     private var activity: some View {
         Surface {
             VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    Text("Time well spent").font(.title3.weight(.semibold))
-                    Spacer()
-                    Text("LAST 7 DAYS").font(.system(.caption2, design: .monospaced)).foregroundStyle(Palette.muted)
-                }
+                TerminalSectionHeader(title: "Time well spent", detail: "Last 7 days")
+                DottedRule()
                 Chart(model.recentDays) { day in
                     BarMark(x: .value("Day", day.date, unit: .day), y: .value("Minutes", day.minutes), width: .ratio(0.45))
-                        .foregroundStyle(Palette.lime.gradient).cornerRadius(5)
+                        .foregroundStyle(Palette.accent).cornerRadius(0)
                         .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
                         .accessibilityValue("\(day.minutes) minutes")
                 }
                 .chartYScale(domain: 0...max(30, (model.recentDays.map(\.minutes).max() ?? 0)))
-                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.abbreviated)) } }
-                .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine().foregroundStyle(Palette.line); AxisValueLabel() } }
+                .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.abbreviated), anchor: .top) } }
+                .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(stroke: StrokeStyle(dash: [2, 4])).foregroundStyle(Palette.line); AxisValueLabel(anchor: .trailing) } }
                 .frame(height: 180)
                 Text("Minutes from saved study sessions. Rest days are part of the rhythm.").font(.caption).foregroundStyle(Palette.muted)
             }
@@ -137,13 +143,11 @@ struct ProgressViewScreen: View {
                     let completed = tasks.filter { model.isCompleted($0) }.count
                     let minutes = model.activityLogs.filter { $0.track == track }.reduce(0) { $0 + $1.minutes }
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 12) {
-                            Image(systemName: track.symbol).foregroundStyle(track.color).frame(width: 20)
-                            Text(track.shortTitle).font(.callout.weight(.medium))
-                            Spacer()
-                            Text("\(minutes)m · \(completed)/\(tasks.count) tasks").font(.caption).monospacedDigit().foregroundStyle(Palette.muted)
+                        ViewThatFits(in: .horizontal) {
+                            HStack { trackSummary(track, minutes: minutes, completed: completed, total: tasks.count) }
+                            VStack(alignment: .leading, spacing: 8) { trackSummary(track, minutes: minutes, completed: completed, total: tasks.count) }
                         }
-                        SwiftUI.ProgressView(value: tasks.isEmpty ? 0 : Double(completed) / Double(tasks.count)).tint(track.color)
+                        SegmentedMeter(fraction: tasks.isEmpty ? 0 : Double(completed) / Double(tasks.count), color: track.color)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(track.title), \(minutes) study minutes, \(completed) of \(tasks.count) tasks complete across all weeks")
@@ -152,13 +156,14 @@ struct ProgressViewScreen: View {
         }
     }
 
+    @ViewBuilder private func trackSummary(_ track: Track, minutes: Int, completed: Int, total: Int) -> some View {
+        Label(track.shortTitle, systemImage: track.symbol).font(.callout.weight(.medium)).foregroundStyle(track.color)
+        Text("\(minutes)m · \(completed)/\(total) tasks").font(.caption).monospacedDigit().foregroundStyle(Palette.muted)
+    }
+
     private var history: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text("Your study journal").font(.title3.weight(.semibold))
-                Spacer()
-                Text("\(model.state.checkIns.count) sessions").font(.caption).foregroundStyle(Palette.muted)
-            }
+            TerminalSectionHeader(title: "Your study journal", detail: "\(model.state.checkIns.count) sessions")
             if model.history.isEmpty {
                 Surface {
                     VStack(alignment: .leading, spacing: 12) {
@@ -182,7 +187,7 @@ private struct HistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: entry.track.symbol).foregroundStyle(entry.track.color).font(.title3)
-                .frame(width: 40, height: 40).background(entry.track.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                .frame(width: 40, height: 40).background(entry.track.color.opacity(0.08))
             VStack(alignment: .leading, spacing: 7) {
                 Text(task?.title ?? entry.track.title).font(.callout.weight(.medium))
                 Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.caption).foregroundStyle(Palette.muted)
@@ -190,7 +195,8 @@ private struct HistoryRow: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
             Text("\(entry.minutes)m").font(.system(.callout, design: .monospaced)).foregroundStyle(entry.track.color)
         }
-        .padding(18).background(Palette.surface, in: RoundedRectangle(cornerRadius: 16))
+        .padding(18).background(Palette.surface)
+        .overlay { Rectangle().strokeBorder(Palette.line) }
         .accessibilityElement(children: .combine)
     }
 }
