@@ -61,6 +61,9 @@ final class AppModel {
     private(set) var storageBlocked = false
     private(set) var storageMessage = ""
     private(set) var notice: String?
+    private(set) var sourceConfigured = false
+    private(set) var sourceMessage: String?
+    private(set) var sourcePreview: LocalPlanPreview?
     var issue: AppIssue?
     var page: AppPage = .today
 
@@ -69,13 +72,19 @@ final class AppModel {
     @ObservationIgnored private let focusURL: URL
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let sourceStore: LocalSourceStore
+    @ObservationIgnored private let sourceAdapter: LocalPlanSource
+    @ObservationIgnored private var sourceRecord: LocalSourceRecord?
 
-    init(url: URL = StateStore.defaultURL, now: @escaping () -> Date = { .now }, calendar: Calendar = .current) {
+    init(url: URL = StateStore.defaultURL, now: @escaping () -> Date = { .now }, calendar: Calendar = .current,
+         sourceURL: URL? = nil, sourceAdapter: LocalPlanSource = LocalPlanSource()) {
         storeURL = url
         focusURL = url.deletingPathExtension().appendingPathExtension("focus.json")
         store = StateStore(url: url)
         self.now = now
         self.calendar = calendar
+        sourceStore = LocalSourceStore(url: sourceURL ?? url.deletingPathExtension().appendingPathExtension("source.json"))
+        self.sourceAdapter = sourceAdapter
         state = AppState(plan: .sample)
         do {
             if let saved = try store.load() { state = saved }
@@ -88,6 +97,94 @@ final class AppModel {
             storageBlocked = true
             storageMessage = "Local data could not be read. Your files have been kept untouched. Retry after restoring access, or back them up and start fresh in Settings."
         }
+        #if os(macOS)
+        loadSourceConnection()
+        #endif
+    }
+
+    // Source errors are independent of study storage. Restoring a connection after
+    // launch never reads/applies a plan until the user requests a refresh preview.
+    private func loadSourceConnection() {
+        do {
+            sourceRecord = try sourceStore.load()
+            sourceConfigured = sourceRecord != nil
+            sourceMessage = nil
+        } catch {
+            sourceRecord = nil
+            sourceConfigured = true
+            sourceMessage = (error as? LocalSourceError ?? .invalidConfiguration).localizedDescription
+        }
+    }
+
+    func previewSourceConnection(to url: URL) {
+        sourcePreview = nil
+        do {
+            let (connection, plan) = try sourceAdapter.connect(to: url)
+            sourcePreview = LocalPlanPreview(previousPlan: state.plan, plan: plan, connection: connection, isNewConnection: true)
+            sourceMessage = nil
+        } catch { sourceFailed(error) }
+    }
+
+    func previewSourceRefresh() {
+        sourcePreview = nil
+        // Retry loading config too, so restoring config access needs no restart.
+        loadSourceConnection()
+        guard let sourceRecord else { return }
+        do {
+            let plan = try sourceAdapter.refresh(sourceRecord)
+            sourcePreview = LocalPlanPreview(previousPlan: state.plan, plan: plan, connection: sourceRecord, isNewConnection: false)
+            sourceMessage = nil
+        } catch { sourceFailed(error) }
+    }
+
+    func cancelSourcePreview() { sourcePreview = nil }
+
+    @discardableResult
+    func applySourcePreview(id: UUID) -> Bool {
+        guard let preview = sourcePreview, preview.id == id else { return false }
+        guard state.plan == preview.previousPlan else {
+            sourcePreview = nil
+            sourceMessage = "Your current plan changed while reviewing. Preview the source again before applying."
+            return false
+        }
+        guard !storageBlocked else { return blockedWrite() }
+        if preview.isNewConnection {
+            do {
+                try sourceStore.replace(with: preview.connection)
+                sourceRecord = preview.connection
+                sourceConfigured = true
+            } catch { sourceFailed(error); return false }
+        }
+        let saved = mutate {
+            $0.plan = preview.plan
+            if !preview.plan.weeks.contains($0.selectedWeek) { $0.selectedWeek = preview.plan.weeks.first ?? 1 }
+            $0.completedTaskIDs.formIntersection(Set(preview.plan.tasks.map(\.id)))
+        }
+        guard saved else {
+            // Config and study state are separate atomic files, not a transaction.
+            sourceMessage = "The connection is saved, but your current plan was kept. Recover local study storage, then preview refresh again."
+            return false
+        }
+        sourcePreview = nil
+        sourceMessage = nil
+        notice = "Reviewed plan applied. Your source stays untouched."
+        return true
+    }
+
+    func disconnectSource() {
+        do {
+            try sourceStore.disconnect()
+            sourceRecord = nil
+            sourcePreview = nil
+            sourceConfigured = false
+            sourceMessage = nil
+            notice = "Source disconnected. Your imported plan and study history are kept."
+        } catch { sourceFailed(error) }
+    }
+
+    private func sourceFailed(_ error: Error) {
+        sourceMessage = LocalSourceAccess.sanitized(error).localizedDescription
+        notice = nil
     }
 
     var summary: ProgressSummary { ProgressSummary(state: state, now: now(), calendar: calendar) }
@@ -249,7 +346,7 @@ final class AppModel {
             $0.selectedWeek = plan.weeks.first ?? 1
             $0.completedTaskIDs.formIntersection(Set(plan.tasks.map(\.id)))
         }
-        if saved { notice = "Plan imported. The source stays untouched." }
+        if saved { sourcePreview = nil; notice = "Plan imported. The source stays untouched." }
         return saved
     }
 
@@ -325,7 +422,7 @@ final class AppModel {
     }
 
     /// Explicit recovery copies every existing local file before any removal.
-    /// Imported Markdown URLs are never retained and cannot be touched here.
+    /// The separate source connection and imported Markdown cannot be touched here.
     func backupAndRecover() {
         let manager = FileManager.default
         let fresh = AppState(plan: .sample)

@@ -22,12 +22,14 @@ struct SettingsView: View {
     let model: AppModel
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .paper
     @State private var importing = false
+    @State private var connectingSource = false
     @State private var draft: ImportDraft?
     @State private var exportDocument: JSONExport?
     @State private var exporting = false
     @State private var confirmingExport = false
     @State private var confirmingReset = false
     @State private var confirmingRecovery = false
+    @State private var confirmingDisconnect = false
     @State private var exportSucceeded = false
 
     var body: some View {
@@ -36,6 +38,9 @@ struct SettingsView: View {
             appearanceSettings
             if model.storageBlocked { recovery }
             planImport
+            #if os(macOS)
+            sourceConnection
+            #endif
             target
             PlayAllowanceSettings(model: model)
             dataControls
@@ -52,6 +57,9 @@ struct SettingsView: View {
             readMarkdown(result)
         }
         .sheet(item: $draft) { draft in ImportPlanSheet(model: model, markdown: draft.markdown) }
+        .sheet(item: Binding(get: { model.sourcePreview }, set: { if $0 == nil { model.cancelSourcePreview() } })) { preview in
+            SourcePlanReviewSheet(model: model, preview: preview)
+        }
         .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "Lock-In-data") { result in
             switch result {
             case .success: exportSucceeded = true
@@ -74,6 +82,10 @@ struct SettingsView: View {
             Button("Back up and recover", role: .destructive) { model.backupAndRecover() }
             Button("Keep files untouched", role: .cancel) { }
         } message: { Text("Lock In will first copy its local data files to unique .backup files beside app storage, then create a fresh starter plan. Existing backups are kept. This never touches imported Markdown.") }
+        .confirmationDialog("Disconnect the source?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {
+            Button("Disconnect source", role: .destructive) { model.disconnectSource() }
+            Button("Keep connected", role: .cancel) { }
+        } message: { Text("This removes only the private saved file connection. Your imported plan, checkmarks, study history and League balance are kept. The source file stays untouched.") }
     }
 
     private var appearanceSettings: some View {
@@ -128,11 +140,48 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var importButtons: some View {
-        Button { importing = true } label: { Label("Choose Markdown", systemImage: "folder") }
+        Button { connectingSource = false; importing = true } label: { Label("Choose Markdown", systemImage: "folder") }
             .buttonStyle(PrimaryButtonStyle()).disabled(model.storageBlocked)
         Button { draft = ImportDraft(markdown: "") } label: { Label("Paste a plan", systemImage: "doc.on.clipboard") }
             .buttonStyle(QuietButtonStyle()).disabled(model.storageBlocked)
     }
+
+    #if os(macOS)
+    private var sourceConnection: some View {
+        Surface {
+            VStack(alignment: .leading, spacing: 18) {
+                TerminalSectionHeader(title: "Local source", detail: "Read-only")
+                DottedRule()
+                Text(model.sourceConfigured ? "Saved source connection" : "Connect a Markdown plan")
+                    .font(.headline)
+                Text("A connection remembers read-only access on this Mac. Your plan is a local snapshot: refresh when you choose, review additions, removals and source checkmarks, then apply. Lock In never writes to the source or vault.")
+                    .font(.callout).foregroundStyle(Palette.muted)
+                if let message = model.sourceMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { sourceButtons }
+                    VStack(alignment: .leading, spacing: 10) { sourceButtons }
+                }
+                Text("The private connection stays on this device and is excluded from JSON exports. File and paste imports above remain snapshots.")
+                    .font(.caption).foregroundStyle(Palette.muted)
+            }
+        }
+    }
+
+    @ViewBuilder private var sourceButtons: some View {
+        Button(model.sourceConfigured ? "Reselect Markdown…" : "Connect Markdown…") {
+            connectingSource = true
+            importing = true
+        }.buttonStyle(QuietButtonStyle()).disabled(model.storageBlocked)
+        if model.sourceConfigured {
+            Button("Preview refresh") { model.previewSourceRefresh() }
+                .buttonStyle(QuietButtonStyle()).disabled(model.storageBlocked)
+            Button("Disconnect…", role: .destructive) { confirmingDisconnect = true }
+        }
+    }
+    #endif
 
     private var target: some View {
         Surface {
@@ -165,23 +214,23 @@ struct SettingsView: View {
     private func readMarkdown(_ result: Result<[URL], Error>) {
         do {
             guard let url = try result.get().first else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            // Bound the allocation before reading; no source URL or bookmark is retained.
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let data = try handle.read(upToCount: 2_000_001) ?? Data()
-            guard data.count <= 2_000_000 else {
-                model.report("This plan is too large", "Choose a Markdown file smaller than 2 MB, or paste a shorter section.")
+            #if os(macOS)
+            if connectingSource {
+                model.previewSourceConnection(to: url)
                 return
             }
+            #endif
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            // Snapshot imports do not retain source access on either platform.
+            let data = try LocalSourceAccess.readSnapshot(url)
             guard let markdown = String(data: data, encoding: .utf8) else {
                 model.report("Use UTF-8 Markdown", "Save a UTF-8 copy of this text file and choose it again.")
                 return
             }
             draft = ImportDraft(markdown: markdown)
         } catch {
-            if !isCancellation(error) { model.report("This file could not be read", "Check file access and choose the Markdown file again. \(error.localizedDescription)") }
+            if !isCancellation(error) { model.report("This file could not be read", LocalSourceAccess.sanitized(error).localizedDescription) }
         }
     }
 }
