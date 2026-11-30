@@ -40,7 +40,7 @@ The allowance row has its own 60-second `TimelineView` so availability can updat
 ## Integrated Play validation — 2026-11-30
 
 - Stacked on the League parent in PR #29; PR #30 contains only the design changes and targets `feat/play-balance`. The original visual commit is retained with a separate follow-up commit for Play styling.
-- `swift test`: all 88 tests pass (59 core, 29 app lifecycle/recovery). The child changes no models, core code, tests, package or workflows.
+- `swift test`: all 90 tests pass (59 core, 31 app lifecycle/recovery), including the parent's latest focus clock-correction fixes. The child changes no models, core code, tests, package or workflows.
 - `scripts/build-apple.sh all`: unsigned macOS and generic iOS Simulator builds pass with Xcode 27.2 / Swift 6.
 - An isolated synthetic `NSHostingView` harness creates 28 additional app screenshots in ignored `artifacts/play-terminal-offscreen/`: Paper/Night ready, running, newly locked and partially recovered Play at 1080 and 350 points; Settings with both theme and allowance at those widths, with a change available or already queued; a 1240-point Play shell; and 350-point accessibility-category Play. No real study/game history is loaded.
 - The synthetic states assert 3:00:00 ready allowance, 2:22:48 running allowance with a queued four-hour window, and 75 / 180 productive minutes with 1:45:00 recovery remaining and a queued five-hour window. Exact numeric/spoken values and all model actions are preserved.
