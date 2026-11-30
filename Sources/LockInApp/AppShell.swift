@@ -25,6 +25,7 @@ struct AppShell: View {
             )) {
                 Button("OK", role: .cancel) { model.issue = nil }
             } message: { Text(model.issue?.message ?? "") }
+            .terminalAppearance()
             #if os(macOS)
             .frame(minWidth: 760, minHeight: 600)
             #endif
@@ -62,34 +63,35 @@ struct AppShell: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "scope").font(.title).foregroundStyle(Palette.lime)
-                Text("lock in").font(.title2.weight(.semibold)).tracking(-0.8).foregroundStyle(.white.opacity(0.92))
+                PixelGlyph(kind: .focus).foregroundStyle(Palette.accent).frame(width: 32, height: 32)
+                Text("LOCK IN").font(.system(.title2, design: .monospaced, weight: .bold)).tracking(-1)
             }.padding(24).padding(.top, 18)
-            Text("A LITTLE, EVERY DAY").font(.system(.caption2, design: .monospaced)).tracking(1.5)
-                .foregroundStyle(Palette.muted).padding(.horizontal, 25).padding(.bottom, 34)
+            Text("A LITTLE, EVERY DAY").font(.system(.caption2, design: .monospaced)).tracking(1)
+                .foregroundStyle(Palette.muted).padding(.horizontal, 25).padding(.bottom, 20)
+            DottedRule().padding(.horizontal, 24).padding(.bottom, 20)
             ForEach(AppPage.allCases) { page in
                 Button { model.page = page } label: {
                     HStack(spacing: 13) {
                         Image(systemName: page.symbol).frame(width: 20)
                         Text(page.rawValue)
                         Spacer()
-                        if model.page == page { Circle().fill(Palette.lime).frame(width: 5, height: 5) }
+                        if model.page == page { Text("<").fontWeight(.bold).accessibilityHidden(true) }
                     }
                     .font(.callout.weight(model.page == page ? .semibold : .regular))
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .foregroundStyle(model.page == page ? Palette.lime : Palette.muted)
-                    .background(model.page == page ? Palette.lime.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(model.page == page ? Palette.background : Palette.ink)
+                    .background(model.page == page ? Palette.accent : .clear)
                 }
                 .buttonStyle(.plain).padding(.horizontal, 14).padding(.bottom, 5)
                 .accessibilityAddTraits(model.page == page ? .isSelected : [])
             }
             Spacer()
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "leaf").foregroundStyle(Palette.lime)
-                Text("Build a practice.\nMake room to grow.").font(.callout).lineSpacing(4).foregroundStyle(.white.opacity(0.85))
+                PixelGlyph(kind: .sprout).foregroundStyle(Palette.accent).frame(width: 62, height: 62)
+                Text("Build a practice.\nMake room to grow.").font(.callout).lineSpacing(4)
                 Text("Your pace is the right pace.").font(.caption).foregroundStyle(Palette.muted)
             }.padding(24)
-            Rectangle().fill(Palette.line).frame(height: 1)
+            DottedRule().padding(.horizontal, 24)
             Label("On this device", systemImage: "internaldrive").font(.caption)
                 .foregroundStyle(Palette.muted).padding(24)
         }

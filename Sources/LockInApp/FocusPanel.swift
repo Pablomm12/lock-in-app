@@ -24,22 +24,21 @@ struct FocusPanel: View {
         return Surface {
             VStack(spacing: 22) {
                 HStack {
-                    Eyebrow(text: "A little space to focus")
+                    Eyebrow(text: "Focus / One thing at a time")
                     Spacer()
-                    Circle().fill(model.focus.session.isRunning && !finished ? Palette.lime : Palette.muted)
+                    Rectangle().fill(model.focus.session.isRunning && !finished ? Palette.lime : Palette.muted)
                         .frame(width: 6, height: 6).accessibilityHidden(true)
                 }
-                ZStack {
-                    Ring(fraction: 1 - Double(remaining) / Double(durationSeconds), color: Palette.lime, lineWidth: 3)
-                    VStack(spacing: 8) {
-                        Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
-                            .font(.system(.largeTitle, design: .rounded, weight: .light)).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.5)
-                            .contentTransition(.numericText())
-                        Text(logged ? "NICELY DONE" : finished ? "TAKE A BREATH" : model.focus.session.isRunning ? "ONE THING AT A TIME" : "AT YOUR OWN PACE")
-                            .font(.system(.caption2, design: .monospaced)).tracking(1.4).foregroundStyle(Palette.muted)
-                    }
-                }.frame(width: 206, height: 206).padding(.vertical, 6)
+                DottedRule()
+                VStack(spacing: 14) {
+                    PixelGlyph(kind: logged ? .check : .focus).frame(width: 70, height: 70).foregroundStyle(Palette.accent)
+                    Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
+                        .font(.system(.largeTitle, design: .monospaced, weight: .semibold)).monospacedDigit().tracking(3)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(logged ? "NICELY DONE" : finished ? "TAKE A BREATH" : model.focus.session.isRunning ? "ONE THING AT A TIME" : "AT YOUR OWN PACE")
+                        .font(.system(.caption2, design: .monospaced)).tracking(1.4).foregroundStyle(Palette.muted)
+                    SegmentedMeter(fraction: 1 - Double(remaining) / Double(durationSeconds))
+                }.frame(maxWidth: .infinity).padding(.vertical, 6)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Focus timer")
                 .accessibilityValue(logged ? "Session logged" : "\(remaining / 60) minutes, \(remaining % 60) seconds remaining")
@@ -72,19 +71,24 @@ struct FocusPanel: View {
                     Button("Discard session") { confirmingReset = true }.buttonStyle(.plain).font(.caption).foregroundStyle(Palette.muted)
                         .disabled(model.storageBlocked)
                 } else {
-                    HStack(spacing: 10) {
-                        Button { model.toggleFocus() } label: {
-                            Label(model.focus.session.isRunning ? "Pause" : model.focus.hasStarted ? "Resume focus" : "Start focus", systemImage: model.focus.session.isRunning ? "pause.fill" : "play.fill")
-                        }.buttonStyle(PrimaryButtonStyle())
-                        Button {
-                            if model.focus.hasStarted { confirmingReset = true } else { model.resetFocus() }
-                        } label: { Image(systemName: "arrow.counterclockwise").accessibilityLabel("Reset focus timer") }
-                            .buttonStyle(QuietButtonStyle())
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { focusButtons }
+                        VStack(spacing: 10) { focusButtons }
                     }.disabled(model.storageBlocked)
                     Text("Nothing to prove. Just a moment to practice.").font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 }
             }
         }
+    }
+
+    @ViewBuilder private var focusButtons: some View {
+        Button { model.toggleFocus() } label: {
+            Label(model.focus.session.isRunning ? "Pause" : model.focus.hasStarted ? "Resume focus" : "Start focus", systemImage: model.focus.session.isRunning ? "pause.fill" : "play.fill")
+        }.buttonStyle(PrimaryButtonStyle())
+        Button {
+            if model.focus.hasStarted { confirmingReset = true } else { model.resetFocus() }
+        } label: { Image(systemName: "arrow.counterclockwise").accessibilityLabel("Reset focus timer") }
+            .buttonStyle(QuietButtonStyle())
     }
 }
 
@@ -125,6 +129,8 @@ struct StudyLogSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Palette.background)
             .navigationTitle("Log study")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -135,7 +141,7 @@ struct StudyLogSheet: View {
                 }
             }
         }
-        .tint(Palette.lime).preferredColorScheme(.dark)
+        .terminalAppearance()
         #if os(macOS)
         .frame(width: 540, height: 600)
         #endif
