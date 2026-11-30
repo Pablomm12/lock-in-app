@@ -16,7 +16,9 @@ struct FocusPanel: View {
     }
 
     private func panel(at date: Date) -> some View {
-        let remaining = model.focus.session.remainingSeconds(at: date)
+        let duration = model.focus.displayDuration
+        let durationSeconds = duration * 60
+        let remaining = min(durationSeconds, max(0, model.focus.session.remainingSeconds(at: date)))
         let finished = model.focus.session.isFinished(at: date)
         let logged = model.focusWasLogged
         return Surface {
@@ -28,7 +30,7 @@ struct FocusPanel: View {
                         .frame(width: 6, height: 6).accessibilityHidden(true)
                 }
                 ZStack {
-                    Ring(fraction: 1 - Double(remaining) / Double(model.focus.duration * 60), color: Palette.lime, lineWidth: 3)
+                    Ring(fraction: 1 - Double(remaining) / Double(durationSeconds), color: Palette.lime, lineWidth: 3)
                     VStack(spacing: 8) {
                         Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
                             .font(.system(.largeTitle, design: .rounded, weight: .light)).monospacedDigit()
@@ -43,8 +45,8 @@ struct FocusPanel: View {
                 .accessibilityValue(logged ? "Session logged" : "\(remaining / 60) minutes, \(remaining % 60) seconds remaining")
 
                 VStack(spacing: 12) {
-                    Picker("Duration", selection: Binding(get: { model.focus.duration }, set: { model.configureFocus(duration: $0) })) {
-                        ForEach([15, 25, 45, 60], id: \.self) { Text("\($0)m").tag($0) }
+                    Picker("Duration", selection: Binding(get: { model.focus.displayDuration }, set: { model.configureFocus(duration: $0) })) {
+                        ForEach(FocusRecord.durations, id: \.self) { Text("\($0)m").tag($0) }
                     }.pickerStyle(.segmented).labelsHidden()
                     Picker("Focus track", selection: Binding(get: { model.focus.track }, set: { model.configureFocus(track: $0) })) {
                         ForEach(Track.allCases) { Text($0.title).tag($0) }
@@ -61,11 +63,11 @@ struct FocusPanel: View {
                 }.disabled(model.focusSelectionLocked || model.storageBlocked)
 
                 if logged {
-                    Label("\(model.focus.duration) minutes added to your history", systemImage: "checkmark.circle.fill")
+                    Label("\(duration) minutes added to your history", systemImage: "checkmark.circle.fill")
                         .font(.caption).foregroundStyle(Palette.lime)
                     Button("New session") { model.resetFocus() }.buttonStyle(PrimaryButtonStyle()).disabled(model.storageBlocked)
                 } else if finished && model.focus.hasStarted {
-                    Button { model.logFinishedFocus() } label: { Label("Log session · \(model.focus.duration) min", systemImage: "checkmark") }
+                    Button { model.logFinishedFocus() } label: { Label("Log session · \(duration) min", systemImage: "checkmark") }
                         .buttonStyle(PrimaryButtonStyle()).disabled(model.storageBlocked)
                     Button("Discard session") { confirmingReset = true }.buttonStyle(.plain).font(.caption).foregroundStyle(Palette.muted)
                         .disabled(model.storageBlocked)

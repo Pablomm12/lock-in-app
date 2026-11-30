@@ -30,12 +30,16 @@ private enum ResetError: LocalizedError {
 
 /// The timer ID is also its check-in ID. A successful log is idempotent after relaunch.
 struct FocusRecord: Codable, Equatable {
+    static let durations = [15, 25, 45, 60]
     var id = UUID()
     var session = FocusSession(durationMinutes: 25)
     var duration = 25
     var track = Track.agentic
     var taskID: String?
     var hasStarted = false
+
+    // Keep rendering bounded even if a future code path receives rejected data.
+    var displayDuration: Int { Self.durations.contains(duration) ? duration : 25 }
 }
 
 struct StudyDay: Identifiable {
@@ -70,8 +74,9 @@ final class AppModel {
         do {
             if let saved = try store.load() { state = saved }
             if FileManager.default.fileExists(atPath: focusURL.path) {
-                focus = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
-                try validateFocus(focus)
+                let decoded = try JSONDecoder().decode(FocusRecord.self, from: Data(contentsOf: focusURL))
+                try validateFocus(decoded)
+                focus = decoded
             }
         } catch {
             storageBlocked = true
@@ -88,16 +93,35 @@ final class AppModel {
     var focusSelectionLocked: Bool { focus.hasStarted }
     var history: [CheckIn] { state.checkIns.sorted { $0.date > $1.date } }
     var currentDate: Date { now() }
-    var activityLogs: [CheckIn] {
-        let date = now()
-        return state.checkIns.filter { (1...1440).contains($0.minutes) && $0.date.timeIntervalSinceReferenceDate.isFinite && $0.date <= date }
-    }
+    var activityLogs: [CheckIn] { activityLogs(at: now()) }
     var recentDays: [StudyDay] {
-        let today = calendar.startOfDay(for: now())
-        return (-6...0).compactMap { offset in
-            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
-                  let end = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
-            return StudyDay(date: day, minutes: activityLogs.filter { $0.date >= day && $0.date < end }.reduce(0) { $0 + $1.minutes })
+        let date = now()
+        guard date.timeIntervalSinceReferenceDate.isFinite,
+              var interval = calendar.dateInterval(of: .day, for: date) else { return [] }
+        let logs = activityLogs(at: date)
+        var days: [StudyDay] = []
+        for _ in 0..<7 {
+            let minutes = logs.filter { $0.date >= interval.start && $0.date < interval.end }
+                .reduce(0) { total, log in
+                    let sum = total.addingReportingOverflow(log.minutes)
+                    return sum.overflow ? Int.max : sum.partialValue
+                }
+            days.append(StudyDay(date: interval.start, minutes: minutes))
+            // Find the actual preceding calendar day, then use its normalized
+            // boundaries. Adding a day to a skipped midnight can overlap today.
+            guard let previous = calendar.dateInterval(of: .day, for: interval.start.addingTimeInterval(-1)),
+                  previous.start < interval.start else { break }
+            interval = previous
+        }
+        return Array(days.reversed())
+    }
+
+    private func activityLogs(at date: Date) -> [CheckIn] {
+        guard date.timeIntervalSinceReferenceDate.isFinite else { return [] }
+        var seen = Set<UUID>()
+        return state.checkIns.filter {
+            (1...1440).contains($0.minutes) && $0.date.timeIntervalSinceReferenceDate.isFinite &&
+                $0.date <= date && calendar.dateInterval(of: .day, for: $0.date) != nil && seen.insert($0.id).inserted
         }
     }
 
@@ -135,7 +159,7 @@ final class AppModel {
         guard !focus.hasStarted else { return }
         var next = focus
         if let duration {
-            guard [15, 25, 45, 60].contains(duration) else { return }
+            guard FocusRecord.durations.contains(duration) else { return }
             next.duration = duration
             next.session = FocusSession(durationMinutes: duration)
         }
@@ -344,7 +368,7 @@ final class AppModel {
     private func validateFocus(_ record: FocusRecord) throws {
         var reset = record.session
         reset.reset()
-        guard [15, 25, 45, 60].contains(record.duration),
+        guard FocusRecord.durations.contains(record.duration),
               reset.remainingSeconds(at: now()) == record.duration * 60,
               record.hasStarted || !record.session.isRunning else { throw CocoaError(.fileReadCorruptFile) }
     }
