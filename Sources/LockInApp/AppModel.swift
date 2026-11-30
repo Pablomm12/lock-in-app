@@ -3,13 +3,14 @@ import Observation
 import LockInCore
 
 enum AppPage: String, CaseIterable, Identifiable {
-    case today = "Today", plan = "Plan", progress = "Progress", settings = "Settings"
+    case today = "Today", plan = "Plan", progress = "Progress", play = "Play", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .today: "sun.max"
         case .plan: "square.grid.2x2"
         case .progress: "chart.xyaxis.line"
+        case .play: "gamecontroller"
         case .settings: "slider.horizontal.3"
         }
     }
@@ -37,6 +38,11 @@ struct FocusRecord: Codable, Equatable {
     var track = Track.agentic
     var taskID: String?
     var hasStarted = false
+    // Optional so pre-feature focus sidecars remain readable. Unknown historical
+    // timing is not automatically credited toward a future play recovery.
+    var productiveIntervals: [WorkInterval]?
+    var productiveStartedAt: Date?
+    var productiveDeadline: Date?
 
     // Keep rendering bounded even if a future code path receives rejected data.
     var displayDuration: Int { Self.durations.contains(duration) ? duration : 25 }
@@ -150,7 +156,10 @@ final class AppModel {
             return false
         }
         let checkIn = CheckIn(taskID: taskID, track: track, date: now(), minutes: minutes, note: String(note.prefix(2000)))
-        let saved = mutate { $0.checkIns.append(checkIn) }
+        let saved = mutate { state in
+            state.checkIns.append(checkIn)
+            creditPlayRecovery(for: checkIn, in: &state)
+        }
         if saved { notice = "Study logged. Every focused minute counts." }
         return saved
     }
@@ -182,8 +191,24 @@ final class AppModel {
     func toggleFocus() {
         guard !focusWasLogged, !focus.session.isFinished(at: now()) else { return }
         var next = focus
-        if next.session.isRunning { next.session.pause(at: now()) }
-        else { next.session.start(at: now()); next.hasStarted = true }
+        let date = now()
+        if next.session.isRunning {
+            closeProductiveInterval(&next, at: date)
+            next.session.pause(at: date)
+        } else {
+            if next.productiveIntervals == nil { next.productiveIntervals = [] }
+            next.session.start(at: date)
+            guard let deadline = next.session.scheduledEndDate else {
+                report("Focus could not start", "Check the device clock and try again.")
+                return
+            }
+            next.hasStarted = true
+            // A backward clock adjustment must neither overlap prior recorded
+            // work nor turn a normal resume into a storage-corruption error.
+            let start = max(date, next.productiveIntervals?.last?.end ?? date)
+            next.productiveStartedAt = deadline > start ? start : nil
+            next.productiveDeadline = deadline > start ? deadline : nil
+        }
         saveFocus(next)
     }
 
@@ -199,10 +224,19 @@ final class AppModel {
     func logFinishedFocus() {
         guard focus.hasStarted, focus.session.isFinished(at: now()), !focusWasLogged else { return }
         var ended = focus
+        closeProductiveInterval(&ended, at: now())
         ended.session.pause(at: now())
         guard saveFocus(ended) else { return }
-        let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: now(), minutes: focus.duration, note: "Focus session")
-        if mutate({ $0.checkIns.append(checkIn) }) { notice = "Session logged. Take a breath; you earned a break." }
+        let checkIn = CheckIn(id: focus.id, taskID: focus.taskID, track: focus.track, date: ended.productiveIntervals?.last?.end ?? now(), minutes: focus.duration, note: "Focus session")
+        if mutate({ state in
+            state.checkIns.append(checkIn)
+            if var balance = state.playBalance {
+                for interval in ended.productiveIntervals ?? [] {
+                    _ = try? balance.creditWork(from: interval.start, to: interval.end, now: now())
+                }
+                state.playBalance = balance
+            }
+        }) { notice = "Session logged. Take a breath; you earned a break." }
     }
 
     func importPlan(_ plan: StudyPlan) -> Bool {
@@ -321,6 +355,47 @@ final class AppModel {
         }
     }
 
+    var playSnapshot: PlayBalance { (state.playBalance ?? PlayBalance()).snapshot(at: now()) }
+    var canChangePlayAllowance: Bool {
+        (state.playBalance ?? PlayBalance()).mayChangeAllowance(at: now(), calendar: calendar)
+    }
+
+    func togglePlay() {
+        let date = now()
+        changePlayBalance { balance in
+            if balance.isPlaying { try balance.pause(at: date) }
+            else { try balance.start(at: date) }
+        }
+    }
+
+    func changePlayAllowance(_ minutes: Int) {
+        let date = now()
+        changePlayBalance { try $0.changeAllowance(to: minutes, at: date, calendar: calendar) }
+    }
+
+    private func changePlayBalance(_ change: (inout PlayBalance) throws -> Void) {
+        guard !storageBlocked else { _ = blockedWrite(); return }
+        var next = state
+        var balance = next.playBalance ?? PlayBalance()
+        do {
+            try change(&balance)
+            try balance.validate()
+            next.playBalance = balance
+            if save(next) { notice = balance.isLocked ? "Your next window is earned with 3 productive hours." : "Play balance saved." }
+        } catch { report("Play balance could not change", error.localizedDescription) }
+    }
+
+    private func creditPlayRecovery(for entry: CheckIn, in state: inout AppState) {
+        guard var balance = state.playBalance, (1...1440).contains(entry.minutes) else { return }
+        // Logs describe an estimated work interval ending at their saved timestamp.
+        // The domain clips pre-lock time and unions overlaps; work cannot be prebanked.
+        let start = entry.date.addingTimeInterval(-Double(entry.minutes) * 60)
+        do {
+            try balance.creditWork(from: start, to: entry.date, now: now())
+            state.playBalance = balance
+        } catch { /* StateStore still validates the proposed log before any save. */ }
+    }
+
     func report(_ title: String, _ message: String) {
         notice = nil
         issue = AppIssue(title: title, message: message)
@@ -371,6 +446,34 @@ final class AppModel {
         guard FocusRecord.durations.contains(record.duration),
               reset.remainingSeconds(at: now()) == record.duration * 60,
               record.hasStarted || !record.session.isRunning else { throw CocoaError(.fileReadCorruptFile) }
+        var previousEnd: Date?
+        var seconds: TimeInterval = 0
+        for interval in record.productiveIntervals ?? [] {
+            guard interval.start.timeIntervalSinceReferenceDate.isFinite, interval.end.timeIntervalSinceReferenceDate.isFinite,
+                  interval.end > interval.start, previousEnd.map({ interval.start >= $0 }) ?? true else { throw CocoaError(.fileReadCorruptFile) }
+            seconds += interval.end.timeIntervalSince(interval.start)
+            previousEnd = interval.end
+        }
+        if let start = record.productiveStartedAt, let deadline = record.productiveDeadline {
+            guard start.timeIntervalSinceReferenceDate.isFinite, deadline.timeIntervalSinceReferenceDate.isFinite,
+                  deadline > start, record.session.isRunning,
+                  deadline == record.session.scheduledEndDate,
+                  previousEnd.map({ start >= $0 }) ?? true else { throw CocoaError(.fileReadCorruptFile) }
+            seconds += deadline.timeIntervalSince(start)
+        } else if record.productiveStartedAt != nil || record.productiveDeadline != nil { throw CocoaError(.fileReadCorruptFile) }
+        guard seconds.isFinite, seconds <= Double(record.duration * 60) + 0.001 else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    private func closeProductiveInterval(_ record: inout FocusRecord, at date: Date) {
+        if let start = record.productiveStartedAt, let deadline = record.productiveDeadline {
+            let end = min(date, deadline)
+            if end > start {
+                if record.productiveIntervals == nil { record.productiveIntervals = [] }
+                record.productiveIntervals?.append(WorkInterval(start: start, end: end))
+            }
+        }
+        record.productiveStartedAt = nil
+        record.productiveDeadline = nil
     }
 
     private func blockedWrite() -> Bool {
