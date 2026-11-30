@@ -27,3 +27,5 @@ Private JSON exports include all opportunities, notes and evidence links, includ
 Synthetic automated regressions cover legacy nil/empty decoding, complete Codable roundtrips, bounds, unsafe links, invalid/future/duplicate data, CRUD, every stage, closed retention/reopening/deletion, relaunch, editor identity/cancellation, failed saves, disappearing saved files, import/reset/export/restore retention and clock/calendar ordering. The original 169 tests remain unchanged.
 
 Inspect empty, populated, editor and detail layouts at 360/880 points in Paper/Night. The offscreen captures verify layout only. Native sheet/dialog interaction, keyboard/VoiceOver speech, live browser opening and iPhone runtime/Dynamic Type acceptance remain part of [#22](https://github.com/Pablomm12/lock-in-app/issues/22); generic Apple builds do not establish those results.
+
+Representative synthetic captures: [Paper board](images/opportunities.png), [narrow Night board](images/opportunities-night.png), [narrow editor](images/opportunity-editor.png), [empty pipeline](images/opportunities-empty.png).

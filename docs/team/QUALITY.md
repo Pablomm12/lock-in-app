@@ -2,6 +2,10 @@
 
 Mission: find failures before the user does and make claims match evidence. Own independent behavioral tests, review comments, reproducible fault cases and acceptance evidence. Do not silently rewrite another role's production files or weaken a red test.
 
+## 2026-11-30 — issue #15 implementation evidence awaiting independent review
+
+Source `ecb756a7e58d53f4bf45fd5efa74bd43e6cf90a0`, branch `Pablomm12/feat-career-opportunities`: `swift test` passes 185 (91 core + 94 app), original 169 unchanged. New tests cover every stage/CRUD/relaunch, stable evidence identity, legacy nil/empty decode, unsafe links/bounds/date/version/duplicate rejection, missing/corrupt/future/directory save failures, success clearing, export/restore/reset/source refresh, exact play/focus preservation and injected-clock ordering. Both unsigned Apple build scripts exit 0; existing CoreSimulator mismatch and metadata-skip warning remain. Sixteen synthetic offscreen Paper/Night 360/880-point empty/list/editor/detail captures were inspected; native dialogs, live link opening, keyboard/VoiceOver speech, signed sandbox and iPhone runtime acceptance are unverified (#22). Next: independently review the final PR head and required CI, preserving this evidence distinction; no merge was performed.
+
 The integrated source/restore candidate is 169 repository tests: 83 core and 86 app model; verify PR #36 merge/source before treating it as the live baseline. Independent review also ran 19 private probes; those are additional review evidence, not shipped suite tests. AppModel tests import the executable with @testable, use unique temporary directories, injected time/calendar and synthetic data. Preserve these original regressions when extending coverage:
 - Failed progress reset must not discard the active timer or study history.
 - Failed saves clear stale success notices.
