@@ -128,7 +128,7 @@ struct Ring: View {
 struct WeekPicker: View {
     let model: AppModel
     var body: some View {
-        Picker("Current week", selection: Binding(get: { model.state.selectedWeek }, set: model.selectWeek)) {
+        Picker("Current week", selection: Binding(get: { model.state.selectedWeek }, set: { model.selectWeek($0) })) {
             ForEach(model.state.plan.weeks, id: \.self) { week in Text("Week \(week)").tag(week) }
         }
         .pickerStyle(.menu).fixedSize()
@@ -172,6 +172,36 @@ struct AdaptiveColumns: Layout {
             view.place(at: position, anchor: .topLeading, proposal: childProposal)
             if columns { position.x += childWidth + spacing }
             else { position.y += view.sizeThatFits(childProposal).height + spacing }
+        }
+    }
+}
+
+/// Fills each row with at most the supplied number of equal-width cards.
+struct EvenGrid: Layout {
+    var minimumWidth: CGFloat
+    var maximumColumns: Int
+    var spacing: CGFloat = 12
+
+    private func columns(width: CGFloat, count: Int) -> Int {
+        min(maximumColumns, max(1, min(count, Int((width + spacing) / (minimumWidth + spacing)))))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = max(1, proposal.width ?? minimumWidth)
+        let count = columns(width: width, count: subviews.count)
+        let childWidth = max(1, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: childWidth, height: nil)).height }.max() ?? 0
+        let rows = (subviews.count + count - 1) / count
+        return CGSize(width: width, height: CGFloat(rows) * height + CGFloat(max(0, rows - 1)) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let count = columns(width: bounds.width, count: subviews.count)
+        let width = max(1, (bounds.width - spacing * CGFloat(count - 1)) / CGFloat(count))
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
+        for (index, view) in subviews.enumerated() {
+            let point = CGPoint(x: bounds.minX + CGFloat(index % count) * (width + spacing), y: bounds.minY + CGFloat(index / count) * (height + spacing))
+            view.place(at: point, anchor: .topLeading, proposal: ProposedViewSize(width: width, height: height))
         }
     }
 }

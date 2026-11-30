@@ -93,7 +93,7 @@ struct ProgressViewScreen: View {
         PageScroll {
             PageHeading(eyebrow: "Look how far you've come", title: "Small steps add up.", subtitle: "A record of your practice, with room for the days in between.")
             let summary = model.summary
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 14)], spacing: 14) {
+            EvenGrid(minimumWidth: 145, maximumColumns: 4, spacing: 14) {
                 MetricTile(value: "\(summary.totalXP)", title: "XP earned", symbol: "sparkle")
                 MetricTile(value: "\(summary.streak)", title: "Day streak", symbol: "flame")
                 MetricTile(value: "\(summary.weeklyMinutes)m", title: "This calendar week", symbol: "clock")

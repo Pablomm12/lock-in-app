@@ -45,7 +45,7 @@ struct FocusPanel: View {
                 VStack(spacing: 12) {
                     Picker("Duration", selection: Binding(get: { model.focus.duration }, set: { model.configureFocus(duration: $0) })) {
                         ForEach([15, 25, 45, 60], id: \.self) { Text("\($0)m").tag($0) }
-                    }.pickerStyle(.segmented)
+                    }.pickerStyle(.segmented).labelsHidden()
                     Picker("Focus track", selection: Binding(get: { model.focus.track }, set: { model.configureFocus(track: $0) })) {
                         ForEach(Track.allCases) { Text($0.title).tag($0) }
                     }

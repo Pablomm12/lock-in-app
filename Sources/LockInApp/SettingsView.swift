@@ -122,7 +122,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Label("A sustainable weekly target", systemImage: "slider.horizontal.3").font(.title3.weight(.semibold))
                 Text("An intention, not a deadline. Adjust it as life changes.").font(.callout).foregroundStyle(Palette.muted)
-                Stepper(value: Binding(get: { model.state.weeklyGoalMinutes }, set: model.setWeeklyGoal), in: 30...2400, step: 30) {
+                Stepper(value: Binding(get: { model.state.weeklyGoalMinutes }, set: { model.setWeeklyGoal($0) }), in: 30...2400, step: 30) {
                     Text("\(model.state.weeklyGoalMinutes) minutes / week").font(.headline).monospacedDigit()
                 }.disabled(model.storageBlocked)
             }

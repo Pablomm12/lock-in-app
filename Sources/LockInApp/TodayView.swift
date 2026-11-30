@@ -8,15 +8,14 @@ struct TodayView: View {
 
     var body: some View {
         PageScroll {
-            HStack(alignment: .top, spacing: 16) {
-                PageHeading(eyebrow: "Your next chapter", title: "A fresh start, right here.", subtitle: "One small step is enough to begin. Let's make space for it.")
-                #if os(macOS)
-                WeekPicker(model: model).padding(.top, 35)
-                #endif
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    heading.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    WeekPicker(model: model).padding(.top, 35)
+                }
+                VStack(alignment: .leading, spacing: 20) { heading; WeekPicker(model: model) }
             }
-            #if !os(macOS)
-            WeekPicker(model: model)
-            #endif
             if model.state.plan == .sample {
                 Surface {
                     ViewThatFits(in: .horizontal) {
@@ -44,6 +43,10 @@ struct TodayView: View {
                 Text("Consistency leaves room for rest.").foregroundStyle(Palette.muted)
             }.font(.caption).frame(maxWidth: .infinity).padding(.vertical, 8)
         }
+    }
+
+    private var heading: some View {
+        PageHeading(eyebrow: "Your next chapter", title: "A fresh start, right here.", subtitle: "One small step is enough to begin. Let's make space for it.")
     }
 
     @ViewBuilder private var starterPlanContent: some View {
@@ -152,7 +155,7 @@ struct TodayView: View {
 struct TrackRings: View {
     let model: AppModel
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 12)], spacing: 12) {
+        EvenGrid(minimumWidth: 118, maximumColumns: 5) {
             ForEach(Track.allCases) { track in
                 let tasks = model.weekTasks.filter { $0.track == track }
                 let completed = tasks.filter { model.isCompleted($0) }.count
