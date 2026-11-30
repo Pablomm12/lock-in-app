@@ -11,5 +11,6 @@ Workflow: one issue/branch/PR per feature; conventional English commits; fetch/r
 - New visual basis is a pixel terminal, not the initial soft dark dashboard. No weather or embedded-hardware work is requested.
 - League rule: 3-hour play default, selectable 3/4/5 once per local Monday week; after the allowance, 3 new productive hours earn another window. Change an active allowance only for the next earned cycle. This is manual accountability, not an OS blocker.
 - Team memory lives in docs/team and must be refreshed at meaningful handoffs.
+- The canonical user conversation is **Lock In — Team HQ**. Maintain the manager dashboard (issue #31), distinguish executor liveness from completed work, and separate human acceptance from ready development. An active ongoing-development goal and an hourly idle-only continuity monitor support resumption; neither bypasses usage limits. The monitor must not become a competing coordinator.
 
 Before finishing: inspect exact head/checks and unresolved review threads; deliver a concrete launch/test guide, known limits, open issues and updated private project memory. Never call compilation or an offscreen render a passed interaction test.

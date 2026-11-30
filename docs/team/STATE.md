@@ -2,6 +2,8 @@
 
 Updated: 2026-11-30. Manager: the user. Repository: [Pablomm12/lock-in-app](https://github.com/Pablomm12/lock-in-app).
 
+Main conversation: **Lock In — Team HQ**. [Manager guide](MANAGER.md) · [current status dashboard](https://github.com/Pablomm12/lock-in-app/issues/31). An ongoing development goal is active; do not claim stopped workers are running. The design worker's final move to main stopped on quota and was taken over by HQ; its completed visuals remain preserved and reviewed.
+
 ## Product
 Native Mac/iPhone companion for sustainable career preparation. Five tracks: Agentic AI, Security, System Design, Go/Open Source, Career. Historical roadmap dates are context, never overdue gates. Imported Markdown is a read-only snapshot.
 
