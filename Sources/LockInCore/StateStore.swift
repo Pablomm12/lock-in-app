@@ -55,6 +55,12 @@ public struct StateStore: Sendable {
             throw StateStoreError.unreadable
         }
 
+        return try Self.decode(data)
+    }
+
+    /// Decodes a complete exported state with the same schema and semantic checks as load().
+    /// Callers accepting external data are responsible for bounding its size first.
+    public static func decode(_ data: Data) throws -> AppState {
         struct Header: Decodable { let schemaVersion: Int }
         let decoder = JSONDecoder()
         let version: Int
@@ -79,7 +85,7 @@ public struct StateStore: Sendable {
 
     /// Existing unreadable, invalid, or unsupported files must be recovered explicitly.
     public func save(_ state: AppState) throws {
-        try validate(state)
+        try Self.validate(state)
         _ = try load()
 
         do {
@@ -95,7 +101,7 @@ public struct StateStore: Sendable {
         }
     }
 
-    private func validate(_ state: AppState) throws {
+    public static func validate(_ state: AppState) throws {
         do { try state.playBalance?.validate() }
         catch { throw StateStoreError.invalidState("The play balance is invalid.") }
         guard state.schemaVersion == Self.schemaVersion else {
