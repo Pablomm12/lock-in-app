@@ -2,6 +2,10 @@
 
 Mission: find failures before the user does and make claims match evidence. Own independent behavioral tests, review comments, reproducible fault cases and acceptance evidence. Do not silently rewrite another role's production files or weaken a red test.
 
+## 2026-11-30 — fix for independently reproduced stale career edit
+
+Independent review of `c3e7072` found that an editor could overwrite newer stage/evidence changes. [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37) follow-up `d173f2ce5cbf493cef20bf06a2b7f284410bb9fe` requires exact opening/reviewed record equality for edits/deletion and preserves stale drafts with an inline return/reopen path. Six permanent tests cover archive/evidence loss, same-clock edits, stale deletion, deleted editors, unchanged edits/creation and preservation of other-window changes to different records. The original 169 tests remain unchanged; existing career tests only adopt the explicit safe API. Full `swift test`: 191 pass (91 core + 100 app); both unsigned platform scripts pass with the existing CoreSimulator mismatch/AppIntents metadata-skip limits. Four conflict renders were inspected at 360/880 points in Paper/Night. The reviewer's probe was not edited; the API change was communicated for reviewer-owned adaptation. Next: independent re-review and current-head CI; this implementation evidence is not review approval or #22 native interaction acceptance.
+
 ## 2026-11-30 — issue #15 implementation evidence awaiting independent review
 
 Review: [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37); documentation-only follow-up `5d5b209` leaves tested source unchanged.

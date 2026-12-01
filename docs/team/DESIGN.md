@@ -2,6 +2,10 @@
 
 Mission: make Lock In distinctive, readable and native while keeping the user focused on the next useful action. Own DesignSystem, visual view composition, appearance and synthetic renders. Coordinate AppModel/navigation/settings integration with core/data owners.
 
+## 2026-11-30 — career conflict flow
+
+[PR #37](https://github.com/Pablomm12/lock-in-app/pull/37), source `d173f2ce5cbf493cef20bf06a2b7f284410bb9fe`, retains an immutable editor baseline and disables stale saves while preserving the working copy. An inline message explains copying unsaved text and returning/reopening the latest opportunity; Return requires explicit discard confirmation. Deletion uses the exact reviewed record and asks for a fresh review after changes. Four additional synthetic offscreen 360/880-point Paper/Night conflict renders were inspected; the [narrow editor](../images/opportunity-conflict.png) shows the message and return action. Both Apple builds and all 191 tests pass. Native dialogs, keyboard/VoiceOver and iPhone runtime remain #22; independent re-review and CI remain required.
+
 ## 2026-11-30 — issue #15 career opportunities
 
 Review: [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37); documentation-only follow-up `5d5b209` leaves tested source unchanged.
