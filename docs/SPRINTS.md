@@ -1,47 +1,46 @@
 # Ordered delivery plan
 
-This is a sequence of small tickets, not a calendar of overdue work. P0 targets the next day's reliable local practice loop; historical dates in imported plans never gate usage. Each ticket gets one branch and PR from current `origin/main`, a Conventional Commit title, focused checks, and independent review before squash merge.
+This is a sequence of small tickets, not a calendar of overdue work. Historical plan dates never gate usage. Each ticket gets one branch and PR from current `origin/main`, a Conventional Commit title, focused checks, and independent review before squash merge. Use [Team HQ](team/MANAGER.md) and [dashboard #31](https://github.com/Pablomm12/lock-in-app/issues/31) for current ownership and last-verified execution.
 
-## P0 — Tomorrow's reliable local loop
+## Current delivery state
 
-The runtime acceptance gate is one repeatable session on Mac and iPhone Simulator: import a synthetic plan, choose a week, check off a task, log time, restart, and recover the same local progress. Until that gate passes, product flows remain under development even when packaging builds pass. A reviewed source preview may be tagged with this limitation stated explicitly; it is not a claim of completed runtime acceptance.
+Main **`677f9c95dd31048c97150b77ed5acb889f0f5a8d`** includes the reviewed career and phone handoffs: **191 repository tests (91 core + 100 app model)** and unsigned Mac, generic Simulator and physical iPhoneOS compilation evidence. The [alpha.2 source preview](https://github.com/Pablomm12/lock-in-app/releases/tag/v0.1.0-alpha.2) remains tagged at earlier `0eeeba4`; it predates career integration. Source reconnect [PR #32](https://github.com/Pablomm12/lock-in-app/pull/32) and full restore [PR #36](https://github.com/Pablomm12/lock-in-app/pull/36) are reviewed and merged.
 
-| Order | Small ticket | Acceptance criteria |
+Career [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37) merged at `677f9c9` after the stale-editor overwrite fix, independent full-feature re-review at `1a37d1ec164741783b2d1a5b92f5e122b174b71f`, unchanged-product identity verification at rebased head `1b6302f1e7b1498ea0b5149b085a3b2da5782c49` and four green required checks. Seven independent career probes are separate from the 191 repository tests. Fresh unsigned physical iOS compilation includes the career source at that rebased head.
+
+Phone readiness [PR #38](https://github.com/Pablomm12/lock-in-app/pull/38), reviewed head `89ec7c93d6e38797e30476d2294382cc57479ca7`, merged at `a6fa77b086c0428732ba7fc0e1badf1bf3d01500`. The [phone handoff](PHONE-TESTING.md) retains its earlier proof baseline and separates compilation, signing, installation and interaction; [TRY-IT.md](TRY-IT.md) covers current career entry points. [#22](https://github.com/Pablomm12/lock-in-app/issues/22) remains open for actual runtime acceptance and does not freeze implementation.
+
+## P0 — Reliable local loop
+
+Implemented: native Today/Plan/Progress/Play/Settings; read-only file/paste import; five tracks; selected weeks and stable local checkmarks; manual study logs and persisted focus; League allowance/recovery; export, reviewed restore and explicit recovery. Data uses atomic local JSON, with separate focus/source files and no cross-device sync. A source preview is not signed binary distribution or runtime acceptance.
+
+The acceptance gate is a repeatable synthetic session on Mac and iPhone: import, choose a week, check off a task, log time, restart and restore the same local progress. Record Simulator separately from a physical phone; generic builds and offscreen renders cannot close the gate. Follow [TRY-IT.md](TRY-IT.md), [PHONE-TESTING.md](PHONE-TESTING.md) and [TESTING.md](TESTING.md). Test corruption only against disposable data with retained backups. Real-phone League lock/recovery uses normal UI and real elapsed time, with no clock/JSON bypass.
+
+Preserve: source files are never written; old dates are context; 3h default League allowance, 3/4/5 settings once per local Monday week, changes after play starts queued for the next cycle; 3 new productive hours after lock earn a fresh window. No prebanking, overlap double-counting or reset/restore escape from an existing obligation.
+
+## P1 — Durable sources and persistence
+
+Career and phone readiness are integrated; continue the next scoped reliability/implementation work. Continue independent reliability and implementation work while host or human checks wait. The order below keeps executable local migration before remote sync; a design document does not deliver either implementation.
+
+| Order | Ticket | Delivered boundary / remaining acceptance |
 | --- | --- | --- |
-| 1 | Apple delivery baseline ([#2](https://github.com/Pablomm12/lock-in-app/issues/2)) | Committed reproducible Xcode project; shared app folder; Swift 6, macOS 14 and iOS 17; Mac and generic Simulator builds without signing; package-test and Conventional PR title CI; launch evidence or explicit environment limit |
-| 2 | Markdown plan parser and starter plan | Synthetic W1/W2 data; five tracks; source checkboxes and wiki-link text parsed; stable IDs including duplicates; unknown tags handled predictably; no old-date enforcement; focused parser tests |
-| 3 | Versioned atomic local store | Round-trip a complete state; missing file distinguished from corruption; unsupported schemas fail visibly; failed save preserves last good file; corrupt file never silently replaced |
-| 4 | Read-only import and plan navigation | File and paste import; clear import errors; week selection; useful empty states; source tree unchanged; Today/Plan/Progress/Settings reachable on both platforms |
-| 5 | Checkoff and progress | Local completion survives restart; source completion counts; selected-week fractions stay in range; repeated actions do not duplicate rewards; injectable clock/calendar tests cover week boundaries |
-| 6 | Manual log and focus timer | Validate positive duration; pause/resume/reset; end-date timing survives UI delays; log completed work explicitly, once; timer alone grants no XP; history and weekly minutes update correctly |
-| 7 | Export, recovery, and responsive acceptance | Portable JSON export to a user-selected destination; visible load/save failures with original corruption retained; narrow Mac/iPhone/Dynamic Type checks; complete `TESTING.md` evidence and resolve release blockers |
+| 1 | [Mac read-only source #7](https://github.com/Pablomm12/lock-in-app/issues/7) / PR #32 | Delivered selected-file bookmark reconnect and reviewed refresh/reconciliation; source integrity and failure isolation tested. Signed sandbox picker/relaunch/revoked-grant acceptance remains #22. iPhone remains file/paste snapshots. |
+| 2 | [Validated restore #9](https://github.com/Pablomm12/lock-in-app/issues/9) / PR #36 | Delivered comparison, explicit replacement, exact original-byte backup, validated reload and idle-focus guards. Preserve local League obligations, source/focus sidecars and stale-review checks; native dialog/device acceptance remains #22. |
+| 3 | [Migration design #10](https://github.com/Pablomm12/lock-in-app/issues/10) / [proposal PR #35](https://github.com/Pablomm12/lock-in-app/pull/35) | Architecture merged as a proposal: mapping, identity/privacy, backup/rollback and account gates. No executable SwiftData migration or CloudKit transport is delivered; #10's implementation requirement remains open. |
+| 4 | [Verified local migration #33](https://github.com/Pablomm12/lock-in-app/issues/33) | Implement the local adapter and idempotent interruption/retry path; retain original JSON and export; verify parity, focus/League obligations and rollback before activation. No remote transport required. |
+| 5 | [Opt-in remote sync #34](https://github.com/Pablomm12/lock-in-app/issues/34) | After #33 parity/recovery: account-isolated events, offline/conflict/deletion and sign-out evidence, explicit provisioning and multi-device/account tests. Stay off until gates pass; shared play needs its own controller/handoff acceptance. |
+| 6 | [Private GitHub read-only import #8](https://github.com/Pablomm12/lock-in-app/issues/8) | Separate adapter work: explicit repository/path, least-privilege credential in Keychain, safe offline/rate-limit/revocation/cancellation behavior; no secrets in JSON/exports/logs. Not implemented or needed for local testing. |
+| 7 | [Functional widgets #11](https://github.com/Pablomm12/lock-in-app/issues/11) | Implement an app-owned shared snapshot, useful next task/progress, timeline/stale state and correct deep links; no vault/token access from extensions. Require real supported-device evidence. |
 
-P0 excludes widgets and sync. A launchable placeholder is a delivery milestone, not acceptance of the practice loop.
+See [the migration proposal](sync-migration.md) for implementation gates. Do not claim sync from the ADR, add empty extension targets, or require cloud/account setup to use the local app.
 
-Tracking: [Apple delivery #2](https://github.com/Pablomm12/lock-in-app/issues/2), [core parser/progress #3](https://github.com/Pablomm12/lock-in-app/issues/3), [storage/timing #1](https://github.com/Pablomm12/lock-in-app/issues/1), [local UI #4](https://github.com/Pablomm12/lock-in-app/issues/4), and [independent lifecycle tests #18](https://github.com/Pablomm12/lock-in-app/issues/18). Implementation and automated/build evidence are available in the preview; live interactive acceptance remains the release gate. Start with [the daily test guide](TRY-IT.md), then record manual results in a focused issue.
+## P2 — Optional native integrations and career
 
-## P1 — Durable sources and sync design
-
-Prioritize the local loop's reliability. Independent source, restore and design work may proceed while host-dependent acceptance in #22 waits; each feature retains its own tests, review and runtime/sandbox acceptance gates. Pending human/device acceptance does not freeze the development queue. Keep source access read only.
-
-| Order | Small ticket | Acceptance criteria |
+| Order | Ticket | Implementation / acceptance still needed |
 | --- | --- | --- |
-| 1 | [Mac vault bookmark access #7](https://github.com/Pablomm12/lock-in-app/issues/7) | Explicit folder picker; read-only security-scoped bookmark; balanced access; revoked/stale bookmark prompts for access again; no vault writes; signed sandbox test |
-| 2 | [Bookmark refresh and plan reconciliation #7](https://github.com/Pablomm12/lock-in-app/issues/7) | Refresh a chosen plan; preserve logs and stable task completion; report removed/changed tasks; interrupted refresh preserves the last valid snapshot; no date gates |
-| 3 | [Private GitHub read-only adapter #8](https://github.com/Pablomm12/lock-in-app/issues/8) | User-configured repository/path; least-privilege read-only credential in Keychain; no tokens in JSON, exports, logs, fixtures, or URLs; cancellation, rate limits, offline, revoked-token and malformed-content tests |
-| 4 | [Validated backup restore #9](https://github.com/Pablomm12/lock-in-app/issues/9) | Preview and validate exported state before replacement; preserve the current and corrupt originals; unsupported schemas and cancelled restore never discard progress |
-| 5 | [SwiftData + CloudKit design and migration ADR #10](https://github.com/Pablomm12/lock-in-app/issues/10) | Entity mapping, stable IDs, conflict/deletion policy, offline behavior, idempotent JSON migration, backup/rollback, and account-state matrix reviewed; implementation separately ticketed; no sync claim from design alone |
-| 6 | Persistence adapter and migration implementation | Preserve JSON reader/export; migration survives interruption and retries; verify local parity before opt-in sync; original store retained until verified; create a focused implementation issue after #10 |
-| 7 | CloudKit synchronization | Real-device two-account/device-state evidence, offline edits, conflict/deletion resolution, sign-out recovery, and visible failures; provisioning documented; create a focused implementation issue after #10 |
-| 8 | [Functional widgets #11](https://github.com/Pablomm12/lock-in-app/issues/11) | Read an app-owned shared snapshot; useful next task/progress; timeline refresh and stale state; supported deep link opens the correct app view; no vault/token access from the extension; test on real supported devices |
+| 1 | [Local notifications #12](https://github.com/Pablomm12/lock-in-app/issues/12) | Contextual permission, user-selected reminders, timezone/DST/rescheduling checks, clean disable and usable denied state. |
+| 2 | [App Intents #13](https://github.com/Pablomm12/lock-in-app/issues/13) | Use the same validated log action with explicit track/duration, duplicate/error handling, privacy-aware responses and device shortcut evidence. |
+| 3 | [Focus Live Activity #14](https://github.com/Pablomm12/lock-in-app/issues/14) | Use real persisted focus state; start/update/end/cancel, expiry/relaunch and availability fallback; real-device evidence before claiming Dynamic Island support. |
+| 4 | [Career opportunities #15](https://github.com/Pablomm12/lock-in-app/issues/15) / PR #37 | Delivered by PR #37: local capture/stages/next actions/project evidence and stale edit/delete protection, with independent review and CI. Remote fetching, scraping, applications and messaging remain absent. Actual career phone interaction remains #22; use the synthetic daily test. |
 
-## P2 — Optional system integrations
-
-| Order | Small ticket | Acceptance criteria |
-| --- | --- | --- |
-| 1 | [Local notifications #12](https://github.com/Pablomm12/lock-in-app/issues/12) | Ask permission in context; useful user-selected reminder; timezone/DST and rescheduling checks; disable removes pending requests; denial leaves the local loop usable |
-| 2 | [App Intents #13](https://github.com/Pablomm12/lock-in-app/issues/13) | Log an explicitly chosen duration/track through the same validated domain action; duplicate/error handling; privacy-aware responses; device shortcut evidence |
-| 3 | [Focus Live Activity #14](https://github.com/Pablomm12/lock-in-app/issues/14) | Use the real focus-session state; start/update/end and cancellation; system expiry and app relaunch behavior; availability fallback; real-device evidence before claiming Dynamic Island support |
-| 4 | [Career opportunities #15](https://github.com/Pablomm12/lock-in-app/issues/15) | User-controlled capture/import, source attribution, edit/archive, and useful next action; permission and privacy model for any remote source; synthetic fixtures; no unsolicited applications or messages |
-
-No feature enters a release just to fill an extension target. Keep each integration functional, opt-in where appropriate, and independently testable.
+Each integration remains functional, opt-in where appropriate and independently testable. Native extensions, migration and sync remain implementation work; the local career pipeline is delivered.
