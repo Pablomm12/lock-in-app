@@ -10,6 +10,8 @@ Live native automation was blocked by a locked Mac screen. iPhone Simulator runt
 
 ## Automated checks
 
+Career pipeline evidence: `swift test` passes 191 tests (91 core + 100 app model), preserving the original 169 without edits. New regressions exercise legacy nil/empty records, every field and stage across relaunch, malformed/future/duplicate data, link safety, validation limits, failed save and missing-known-file preservation, no rewards, import/source refresh/reset retention, export/previewed restore and injected clock/calendar ordering. Six review follow-up tests cover exact-baseline multi-window edit conflicts, same-clock stage/evidence changes, stale deletion, deleted-record edits, current unchanged edits/creation and preservation of edits to other records. Both unsigned Apple builds pass. Offscreen opportunity captures cover empty, populated, edit, detail and inline conflict states at 360/880 points in Paper/Night. See [opportunity behavior](opportunities.md); native interactions remain #22.
+
 From the repository root on a Mac with Xcode 16+ / Swift 6:
 
 ```sh
@@ -51,6 +53,9 @@ Use a disposable synthetic plan and disposable app state. Do not test corruption
 | Future schema | Repeat with a valid JSON object carrying an unsupported schema version | Clear unsupported-version error; original file remains; no automatic destructive downgrade |
 | Save failure | Use an unwritable disposable storage location through `StateStore(url:)` in a test/debug harness | Visible/reported save failure; last good state survives; no false success message |
 | Responsive UI | Narrow/rescale Mac window; iPhone portrait/landscape; iPad split view when available; larger Dynamic Type, light/dark mode | Navigation/actions remain reachable, no clipped critical text, no required horizontal scroll; meaningful accessibility labels |
+| Career pipeline | Open from Today; create/edit/cancel; choose every stage; archive/reopen; confirm/cancel deletion; restart; search and filter | Empty default, stable record/link IDs, full manual persistence; closed records retained; no XP/recovery; earlier dates stay usable |
+| Career window conflicts | Open two windows editing one synthetic opportunity; change stage/add evidence in one, then save the old editor or confirm an older deletion in the other | Stale action writes nothing; newer record/links remain intact; draft stays available with an inline return/reopen path; deletion needs a new review; unchanged/current edits and new records still save |
+| Career links and backups | Add role/evidence HTTP(S) URLs; try credentials/dangerous schemes; explicitly open a link; export and compare restore including a legacy backup | No automatic visit or messaging; unsafe links refused; preview counts all records; legacy replacement visibly clears pipeline while exact local League/focus/source protections remain |
 | Terminal appearance | Switch Paper → Night → Paper in Settings, open sheets, then relaunch | Display choice persists and all screens/native controls remain legible; study data is unchanged |
 | League balance | Start/pause/relaunch; use a disposable clock-injected fixture for the allowance/recovery boundary; record new work in multiple tracks | At the limit play is marked locked; 3 new productive hours earn another window; overlapping/pre-lock work does not double-count or bank; generic progress reset retains the obligation |
 | Weekly allowance | Choose 3/4/5 hours before play and after a cycle starts; attempt another choice in the same Monday week; cross the week boundary in a fixture | One change per local Monday week survives relaunch; active-cycle changes queue for the next earned window; open Settings refreshes availability |

@@ -2,6 +2,16 @@
 
 Mission: preserve the user's progress and private source boundaries. Own StateStore, schema/migration contracts, recovery and future source/sync adapters; coordinate all AppState fields and file formats.
 
+## 2026-11-30 — career review follow-up: stale writes
+
+[PR #37](https://github.com/Pablomm12/lock-in-app/pull/37), fix `d173f2ce5cbf493cef20bf06a2b7f284410bb9fe` on `Pablomm12/feat-career-opportunities`, replaces ID-only writes with `saveOpportunity(_:replacing:)` and `deleteOpportunity(reviewed:)`. Every window shares AppModel; synchronous MainActor calls compare the exact complete opening/reviewed record before the existing mutate/save path. Creation explicitly supplies nil and cannot replace an existing UUID. Changed/deleted records reject without writes or storage blocking, including same-clock changes; valid edits preserve updates to other opportunities. No state format, focus, play or source contract changed. Full suite: 191 passing tests (91 core + 100 app), original 169 unchanged; both unsigned Apple builds pass. Next: independent re-review of this contract and required CI before merge.
+
+## 2026-11-30 — issue #15 local opportunities
+
+Review: [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37); documentation-only follow-up `5d5b209` leaves tested source unchanged.
+
+Tested implementation `ecb756a7e58d53f4bf45fd5efa74bd43e6cf90a0` on `Pablomm12/feat-career-opportunities` stores optional additive opportunity records in the existing schema-1 atomic state, validated before load/save/restore. Missing legacy fields remain nil; explicit empty arrays stay empty. Export includes all private records; restore previews counts and explicitly replaces/clears legacy pipelines, retaining exact rollback bytes and current play obligations. Scoped CRUD preserves old visible records on failure and blocks writes if known saved state disappears. Import/source refresh/progress reset retain records and source config stays separate. Cloud transport remains off; future local mapping now documents every field. Evidence: 185 passing tests, both unsigned Apple builds, unchanged original 169 tests. Next: independent review/CI; native interactions remain #22.
+
 Current preview: schemaVersion 1 atomic local JSON state plus a separately Codable focus sidecar. Optional focus work segments preserve actual productive timing across pauses/restarts/log retries; missing legacy metadata remains readable but unknown historical focus is not automatically credited for play recovery. Missing file is normal; corrupt/unreadable/future-version files are not defaults and must not be silently replaced. Validate both proposed and existing data. Show errors, block further writes, and offer retry or explicitly confirmed recovery with original bytes copied to unique backups. Two atomic files are not a crash-atomic database transaction. Reset preflights originals and attempts rollback on a handled second-write failure.
 
 Read-only Markdown file/paste import retains no source URL/bookmark and ends security-scoped access after reading. Public examples are synthetic. Exports contain plan text and notes but no source path or credential. SwiftPM and sandboxed bundles can use different Application Support roots. v1 uses no network runtime dependency or credential.

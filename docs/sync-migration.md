@@ -21,6 +21,7 @@ All logical IDs are app-owned values, independent of SwiftData persistent IDs. U
 | `CheckIn` | StudySessionRecord and optional correction/tombstone operations | Preserve UUID, task ID, date, minutes, track and note exactly; never mint a new UUID during replay |
 | Selected week and weekly goal | StudyPreferences | Preserve exact valid values; display preference versus shared goal is explicit |
 | `PlayBalance?` | LocalPlayLedger with versioned validated payload | Preserve nil versus present and all cycle, weekly edit and credited interval state; no recomputation from old logs |
+| `opportunities: [CareerOpportunity]?` | LocalOpportunityRecord with stable evidence-link IDs | Preserve nil versus empty, record version, UUIDs, stage, company/role, role URL, next action/date, notes and all evidence links; private local content excluded from initial cloud transport |
 | Focus sidecar | LocalFocusRecord with original payload/version | Preserve UUID, deadlines, paused state and actual productive segments; unknown legacy timing remains unknown |
 | Migration state | LocalMigrationReceipt | Source bytes fingerprint, source format, adapter version, validation evidence and activation state; never uploaded |
 | Future local edits | OperationRecord and OutboxRecord in one local transaction | Stable operation UUID, replica counter, account/dataset scope and semantic payload |

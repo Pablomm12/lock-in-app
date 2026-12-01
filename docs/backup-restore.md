@@ -10,6 +10,8 @@ Paper theme; it is an offscreen layout capture, not a verified native picker or 
 
 ## Format and limits
 
+The optional additive `opportunities` field holds the complete local career pipeline, including closed records, notes, selected dates and evidence links. All record versions, unique identities, text/date bounds and HTTP(S) links are validated on decode/save/restore. The comparison includes **Career opportunities (all stages)** on both sides. Confirmation explicitly replaces them; a legacy backup missing the field restores nil and clears the pipeline. The exact prior state is retained in the dated rollback copy. Generic study-progress reset preserves opportunities. See [opportunities](opportunities.md).
+
 `BackupRestore` accepts the JSON `AppState` already produced by `AppModel.exportData()`.
 `StateStore.decode(_:)` shares the unchanged load-time checks: required schema 1 header
 before payload decoding, full Codable decoding and existing semantic validation,

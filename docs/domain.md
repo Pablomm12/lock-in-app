@@ -1,5 +1,7 @@
 # Study plan and progress semantics
 
+The separate [career opportunity domain](opportunities.md) stores only manual local pipeline records. Its CRUD/stage/date/link changes contribute no XP, streak activity or League recovery and never mutate imported plans. `CareerOpportunity.swift` owns its Foundation-only validation, filtering and injected-clock next-action ordering.
+
 `PlanParser.parse(_:)` is a nonthrowing, in-memory Markdown import. It recognizes positive numbered `### W<n>` headings, including date suffixes, and `-`, `*`, or `+` checkboxes with `[ ]`, `[x]`, or `[X]`. Dates are descriptive text: no task becomes overdue or unavailable. The first level-one heading names the plan; otherwise the title is `Study Plan`. Tasks outside a week are ignored. A new heading at level three or above ends the previous week; deeper headings retain it. Backtick and tilde fences, including longer delimiters, are skipped.
 
 Tags are case-insensitive whitespace-delimited metadata. The five primary tags are `#agentic`, `#security`, `#sysdesign`, `#go`, and `#career`. `#opensource`, `#oss`, and `#git` map to Go; `#portfolio`, `#job`, and `#freelance` map to Career. The first recognized tag on a task chooses its single track; other recognized and unknown tags are removed from its displayed title. Unknown-only tasks and empty titles are skipped. Any `#lockin` excludes the whole task as a side track. Tags inside inline code and wiki links are literal text. Wiki links display their alias, or their target when no alias is provided.

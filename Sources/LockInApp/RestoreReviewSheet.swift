@@ -28,7 +28,7 @@ struct RestoreReviewSheet: View {
             }
             Button("Keep reviewing", role: .cancel) { }
         } message: {
-            Text("This replaces your plan, checkmarks, study history and weekly target. A copy of existing saved data is kept first. Current League obligations, focus and the connected source stay protected.")
+            Text("This replaces your plan, checkmarks, study history, weekly target and career opportunities, including closed records. Older backups without opportunities clear the pipeline. A copy of existing saved data is kept first. Current League obligations, focus and the connected source stay protected.")
         }
         .terminalAppearance()
         #if os(macOS)
@@ -47,7 +47,7 @@ struct RestorePreviewContent: View {
             PageHeading(
                 eyebrow: "Your data, your choice",
                 title: "Review your backup.",
-                subtitle: "Restoring replaces your local plan, checkmarks, study history and weekly target."
+                subtitle: "Restoring replaces your local plan, checkmarks, study history, weekly target and career opportunities."
             )
             AdaptiveColumns(forceStack: dynamicTypeSize.isAccessibilitySize) {
                 if let current = preview.current {
@@ -107,6 +107,7 @@ private struct RestoreSummaryCard: View {
                 row("Plan weeks", value: summary.weeks.count)
                 row("Selected week", value: summary.selectedWeek)
                 row("Weekly target (minutes)", value: summary.weeklyGoalMinutes)
+                row("Career opportunities (all stages)", value: summary.opportunityCount)
             }.frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }

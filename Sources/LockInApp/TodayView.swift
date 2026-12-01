@@ -5,6 +5,7 @@ struct TodayView: View {
     let model: AppModel
     @Binding var showingLog: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showingOpportunities = false
 
     var body: some View {
         PageScroll {
@@ -37,12 +38,14 @@ struct TodayView: View {
                 }
                 FocusPanel(model: model)
             }
+            CareerTodayCard(model: model) { showingOpportunities = true }
             weeklyRhythm
             HStack(spacing: 10) {
                 Image(systemName: "leaf").foregroundStyle(Palette.lime)
                 Text("Consistency leaves room for rest.").foregroundStyle(Palette.muted)
             }.font(.caption).frame(maxWidth: .infinity).padding(.vertical, 8)
         }
+        .sheet(isPresented: $showingOpportunities) { OpportunitiesSheet(model: model) }
     }
 
     private var heading: some View {
