@@ -2,7 +2,7 @@
 
 A native SwiftUI companion for sustainable career preparation: Agentic AI, Security, System Design, Go/Open Source, and Career. Its Paper/Night pixel terminal uses monospaced readouts, original pixel graphics and segmented meters. Plans use week numbers; old dates are context, never overdue judgments.
 
-This is a local preview for daily testing. It implements the complete plan → focus → log → review loop, with automated lifecycle tests and Mac/iOS compilation checks. The [alpha.2 source preview](https://github.com/Pablomm12/lock-in-app/releases/tag/v0.1.0-alpha.2) includes reviewed source reconnect and backup restore. Interactive device acceptance is still pending; see the [phone-testing handoff](docs/PHONE-TESTING.md) and [tester checklist](docs/TESTING.md). Follow-up work is organized in [milestones](https://github.com/Pablomm12/lock-in-app/milestones) and the [ordered sprint plan](docs/SPRINTS.md).
+This is a local preview for daily testing. It implements the complete plan → focus → log → review loop, with automated lifecycle tests and Mac/iOS compilation checks. The [alpha.2 source preview](https://github.com/Pablomm12/lock-in-app/releases/tag/v0.1.0-alpha.2) includes reviewed source reconnect and backup restore; current main additionally includes the [manual career pipeline](docs/opportunities.md). See [current delivery evidence](docs/team/STATE.md). Interactive device acceptance is still pending; see the [phone-testing handoff](docs/PHONE-TESTING.md) and [tester checklist](docs/TESTING.md). Follow-up work is organized in [milestones](https://github.com/Pablomm12/lock-in-app/milestones) and the [ordered sprint plan](docs/SPRINTS.md).
 
 ![Paper terminal Today screen with fictional starter tasks](docs/images/today.png)
 
@@ -34,7 +34,7 @@ The unsigned physical iOS build is reproducible without a signing team:
 scripts/build-apple.sh ios-device
 ```
 
-That build passed for arm64/iPhoneOS with minimum iOS 17.0. One physical phone was discoverable, but no usable signing identity/profile or team was verified. CoreDevice and Simulator component mismatches remain documented; no successful component setup, signing, installation or interactive phone test is claimed. Simulator repair is not automatically a prerequisite for the physical-phone path.
+The current career source also passed this unsigned arm64/iPhoneOS build with minimum iOS 17.0; the phone guide retains its earlier proof baseline. One physical phone was discoverable, but no usable signing identity/profile or team was verified. CoreDevice and Simulator component mismatches remain documented; no successful component setup, signing, installation or interactive phone test is claimed. Simulator repair is not automatically a prerequisite for the physical-phone path.
 
 ## Run on an iPhone Simulator
 
@@ -52,7 +52,7 @@ The script builds the simulator app, reuses an available booted iPhone or boots 
 
 Start in **Today → Import your plan**, or **Settings → Choose Markdown / Paste a plan**. Preview the recognized tasks, confirm import, and choose any numbered week. Old dates never lock tasks or impose an overdue status.
 
-- **Today:** five track meters, next task, weekly closing milestone, study target and focus timer.
+- **Today:** five track meters, next task, weekly closing milestone, study target, focus timer and the Career opportunities entry point.
 - **Plan:** week/track filters, local checkmarks and read-only imported completions.
 - **Progress:** XP, streak, seven-day activity chart and your study journal.
 - **Play:** manual League allowance and productive recovery.

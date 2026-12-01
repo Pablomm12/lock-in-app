@@ -4,11 +4,11 @@ This is a sequence of small tickets, not a calendar of overdue work. Historical 
 
 ## Current delivery state
 
-Main `a6fa77b086c0428732ba7fc0e1badf1bf3d01500` adds the reviewed phone handoff to the [alpha.2 source preview](https://github.com/Pablomm12/lock-in-app/releases/tag/v0.1.0-alpha.2), tagged at `0eeeba4`. App/Core/test sources are unchanged: 169 repository tests, Mac and generic Simulator builds. Read-only source reconnect/refresh [PR #32](https://github.com/Pablomm12/lock-in-app/pull/32) and reviewed backup restore [PR #36](https://github.com/Pablomm12/lock-in-app/pull/36) are merged and independently reviewed. These are source/build evidence, not completed device acceptance.
+Main **`677f9c95dd31048c97150b77ed5acb889f0f5a8d`** includes the reviewed career and phone handoffs: **191 repository tests (91 core + 100 app model)** and unsigned Mac, generic Simulator and physical iPhoneOS compilation evidence. The [alpha.2 source preview](https://github.com/Pablomm12/lock-in-app/releases/tag/v0.1.0-alpha.2) remains tagged at earlier `0eeeba4`; it predates career integration. Source reconnect [PR #32](https://github.com/Pablomm12/lock-in-app/pull/32) and full restore [PR #36](https://github.com/Pablomm12/lock-in-app/pull/36) are reviewed and merged.
 
-Career [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37) remains unmerged. Follow-up head `1a37d1ec164741783b2d1a5b92f5e122b174b71f` passed independent re-review and required CI after fixing the stale-editor overwrite finding from `c3e7072`. Its 191 repository tests (91 core + 100 app model) are reviewed feature evidence, not the current main count. The rebased head `1b6302f1e7b1498ea0b5149b085a3b2da5782c49` now includes phone readiness and awaits current-head CI; verify final gates and the actual integrated source before calling it delivered.
+Career [PR #37](https://github.com/Pablomm12/lock-in-app/pull/37) merged at `677f9c9` after the stale-editor overwrite fix, independent full-feature re-review at `1a37d1ec164741783b2d1a5b92f5e122b174b71f`, unchanged-product identity verification at rebased head `1b6302f1e7b1498ea0b5149b085a3b2da5782c49` and four green required checks. Seven independent career probes are separate from the 191 repository tests. Fresh unsigned physical iOS compilation includes the career source at that rebased head.
 
-Phone readiness [PR #38](https://github.com/Pablomm12/lock-in-app/pull/38), head `89ec7c93d6e38797e30476d2294382cc57479ca7`, has a passing unsigned physical iPhoneOS build and all four required CI checks; independent review found no blockers, and it merged at `a6fa77b086c0428732ba7fc0e1badf1bf3d01500`. The [phone handoff](PHONE-TESTING.md) separates compilation, signing, installation and interaction. [#22](https://github.com/Pablomm12/lock-in-app/issues/22) remains open for live Mac/iPhone acceptance; that does not freeze independent implementation.
+Phone readiness [PR #38](https://github.com/Pablomm12/lock-in-app/pull/38), reviewed head `89ec7c93d6e38797e30476d2294382cc57479ca7`, merged at `a6fa77b086c0428732ba7fc0e1badf1bf3d01500`. The [phone handoff](PHONE-TESTING.md) retains its earlier proof baseline and separates compilation, signing, installation and interaction; [TRY-IT.md](TRY-IT.md) covers current career entry points. [#22](https://github.com/Pablomm12/lock-in-app/issues/22) remains open for actual runtime acceptance and does not freeze implementation.
 
 ## P0 — Reliable local loop
 
@@ -20,7 +20,7 @@ Preserve: source files are never written; old dates are context; 3h default Leag
 
 ## P1 — Durable sources and persistence
 
-Integrate the reviewed career/phone PRs after confirming current gates. Continue independent reliability and implementation work while host or human checks wait. The order below keeps executable local migration before remote sync; a design document does not deliver either implementation.
+Career and phone readiness are integrated; continue the next scoped reliability/implementation work. Continue independent reliability and implementation work while host or human checks wait. The order below keeps executable local migration before remote sync; a design document does not deliver either implementation.
 
 | Order | Ticket | Delivered boundary / remaining acceptance |
 | --- | --- | --- |
@@ -41,6 +41,6 @@ See [the migration proposal](sync-migration.md) for implementation gates. Do not
 | 1 | [Local notifications #12](https://github.com/Pablomm12/lock-in-app/issues/12) | Contextual permission, user-selected reminders, timezone/DST/rescheduling checks, clean disable and usable denied state. |
 | 2 | [App Intents #13](https://github.com/Pablomm12/lock-in-app/issues/13) | Use the same validated log action with explicit track/duration, duplicate/error handling, privacy-aware responses and device shortcut evidence. |
 | 3 | [Focus Live Activity #14](https://github.com/Pablomm12/lock-in-app/issues/14) | Use real persisted focus state; start/update/end/cancel, expiry/relaunch and availability fallback; real-device evidence before claiming Dynamic Island support. |
-| 4 | [Career opportunities #15](https://github.com/Pablomm12/lock-in-app/issues/15) / PR #37 | Local capture/stages/next actions/project evidence and stale edit/delete protection have passed independent review; not yet integrated. Remote fetching, scraping, applications and messaging are not delivered. After merge, repeat the synthetic career phone check. |
+| 4 | [Career opportunities #15](https://github.com/Pablomm12/lock-in-app/issues/15) / PR #37 | Delivered by PR #37: local capture/stages/next actions/project evidence and stale edit/delete protection, with independent review and CI. Remote fetching, scraping, applications and messaging remain absent. Actual career phone interaction remains #22; use the synthetic daily test. |
 
-Each integration remains functional, opt-in where appropriate and independently testable. Native extensions, migration and sync are implementation work, not delivered preview features.
+Each integration remains functional, opt-in where appropriate and independently testable. Native extensions, migration and sync remain implementation work; the local career pipeline is delivered.
