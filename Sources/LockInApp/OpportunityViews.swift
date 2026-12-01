@@ -166,7 +166,7 @@ struct OpportunityDetailView: View {
     let id: UUID
     @Environment(\.dismiss) private var dismiss
     @State private var editor: OpportunityEditorDraft?
-    @State private var confirmingDelete = false
+    @State private var deletionReview: CareerOpportunity?
     @State private var actionError: String?
 
     private var record: CareerOpportunity? { model.opportunities.first { $0.id == id } }
@@ -188,7 +188,7 @@ struct OpportunityDetailView: View {
                         Text("Closed opportunities stay saved. Choose another stage to reopen.")
                             .font(.caption).foregroundStyle(Palette.muted)
                     }
-                    Button("Delete opportunity…", role: .destructive) { confirmingDelete = true }
+                    Button("Delete opportunity…", role: .destructive) { deletionReview = record }
                         .disabled(model.storageBlocked)
                 }
             } else {
@@ -205,13 +205,15 @@ struct OpportunityDetailView: View {
             }
         }
         .sheet(item: $editor) { draft in OpportunityEditorSheet(model: model, initial: draft) }
-        .confirmationDialog("Delete this opportunity?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        .confirmationDialog("Delete this opportunity?", isPresented: Binding(
+            get: { deletionReview != nil }, set: { if !$0 { deletionReview = nil } }
+        ), titleVisibility: .visible, presenting: deletionReview) { reviewed in
             Button("Delete opportunity", role: .destructive) {
-                if model.deleteOpportunity(id: id) { dismiss() } else { captureError() }
+                if model.deleteOpportunity(reviewed: reviewed) { dismiss() } else { captureError() }
             }
             Button("Keep opportunity", role: .cancel) { }
-        } message: {
-            Text("\(record?.role ?? "This role") at \(record?.company ?? "this company") and its notes and evidence links will be removed. Close and archive keeps the record instead.")
+        } message: { reviewed in
+            Text("\(reviewed.role) at \(reviewed.company) and its notes and evidence links will be removed. Close and archive keeps the record instead.")
         }
         .alert("Change was not saved", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             Button("OK", role: .cancel) { actionError = nil }

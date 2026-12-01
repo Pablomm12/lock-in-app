@@ -392,21 +392,23 @@ final class AppModel {
     }
 
     @discardableResult
-    func saveOpportunity(_ record: CareerOpportunity, isNew: Bool) -> Bool {
+    func saveOpportunity(_ record: CareerOpportunity, replacing baseline: CareerOpportunity?) -> Bool {
         notice = nil
         guard opportunityWriteAllowed() else { return false }
         do {
             try record.validate()
-            let exists = opportunities.contains { $0.id == record.id }
-            guard exists != isNew else {
-                throw OpportunityError.invalid("This opportunity changed. Reopen it before saving.")
+            let current = opportunities.first { $0.id == record.id }
+            // All windows share this MainActor model. Compare the complete opening
+            // record, without a clock/revision timestamp or a suspension before save.
+            guard baseline?.id == record.id || baseline == nil, current == baseline else {
+                throw OpportunityError.invalid("This opportunity changed or was removed while you were editing. Your draft has not been saved. Copy any changes you want to keep, then return and reopen the current opportunity.")
             }
             var records = opportunities
-            if isNew { records.append(record) }
+            if baseline == nil { records.append(record) }
             else if let index = records.firstIndex(where: { $0.id == record.id }) { records[index] = record }
             try OpportunityPipeline.validate(records)
             let saved = mutate { $0.opportunities = records }
-            if saved { notice = isNew ? "Opportunity saved." : "Opportunity updated." }
+            if saved { notice = baseline == nil ? "Opportunity saved." : "Opportunity updated." }
             return saved
         } catch {
             report("Opportunity was not saved", error.localizedDescription)
@@ -416,24 +418,25 @@ final class AppModel {
 
     @discardableResult
     func setOpportunityStage(id: UUID, stage: OpportunityStage) -> Bool {
-        guard var record = opportunities.first(where: { $0.id == id }) else {
+        guard let baseline = opportunities.first(where: { $0.id == id }) else {
             report("Opportunity is unavailable", "Return to your opportunities and choose a current record.")
             return false
         }
+        var record = baseline
         record.stage = stage
-        return saveOpportunity(record, isNew: false)
+        return saveOpportunity(record, replacing: baseline)
     }
 
     /// UI calls this only after explicit confirmation; closing retains the record instead.
     @discardableResult
-    func deleteOpportunity(id: UUID) -> Bool {
+    func deleteOpportunity(reviewed baseline: CareerOpportunity) -> Bool {
         notice = nil
         guard opportunityWriteAllowed() else { return false }
-        guard opportunities.contains(where: { $0.id == id }) else {
-            report("Opportunity is unavailable", "Return to your opportunities and choose a current record.")
+        guard opportunities.first(where: { $0.id == baseline.id }) == baseline else {
+            report("Opportunity was not deleted", "This opportunity changed or was removed after you opened the confirmation. Review its current details, then choose Delete opportunity again if you still want to remove it.")
             return false
         }
-        let saved = mutate { $0.opportunities?.removeAll { $0.id == id } }
+        let saved = mutate { $0.opportunities?.removeAll { $0.id == baseline.id } }
         if saved { notice = "Opportunity deleted." }
         return saved
     }

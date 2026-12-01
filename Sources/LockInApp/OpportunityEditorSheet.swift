@@ -12,7 +12,9 @@ struct OpportunityEvidenceDraft: Identifiable {
 
 struct OpportunityEditorDraft: Identifiable {
     let id: UUID
-    let isNew: Bool
+    /// Exact saved value reviewed when the editor opened; nil means creation.
+    let baseline: CareerOpportunity?
+    var isNew: Bool { baseline == nil }
     var company: String
     var role: String
     var stage: OpportunityStage
@@ -24,12 +26,23 @@ struct OpportunityEditorDraft: Identifiable {
     var evidence: [OpportunityEvidenceDraft]
 
     init(record: CareerOpportunity? = nil, date: Date) {
-        id = record?.id ?? UUID(); isNew = record == nil
+        id = record?.id ?? UUID(); baseline = record
         company = record?.company ?? ""; role = record?.role ?? ""; stage = record?.stage ?? .saved
         roleURL = record?.roleURL?.absoluteString ?? ""; nextAction = record?.nextAction ?? ""
         hasDate = record?.nextActionDate != nil; self.date = record?.nextActionDate ?? date
         notes = record?.notes ?? ""
         evidence = record?.evidence.map { OpportunityEvidenceDraft(id: $0.id, title: $0.title, url: $0.url.absoluteString) } ?? []
+    }
+
+    func conflictMessage(in records: [CareerOpportunity]) -> String? {
+        guard records.first(where: { $0.id == id }) != baseline else { return nil }
+        if baseline == nil {
+            return "An opportunity with this identity is already saved. Your draft is still here. Copy any changes you want to keep, then return to your opportunities."
+        }
+        if records.contains(where: { $0.id == id }) {
+            return "This opportunity changed while you were editing. Your draft is still here. Copy any changes you want to keep, then return to the opportunity and open Edit again."
+        }
+        return "This opportunity is no longer saved. Your draft is still here. Copy any changes you want to keep, then return to your opportunities."
     }
 
     func opportunity() throws -> CareerOpportunity {
@@ -66,14 +79,18 @@ struct OpportunityEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            OpportunityEditorForm(draft: $draft, errorMessage: errorMessage)
+            let conflict = draft.conflictMessage(in: model.opportunities)
+            OpportunityEditorForm(
+                draft: $draft, errorMessage: conflict ?? errorMessage,
+                returnToOpportunity: conflict == nil ? nil : { confirmingDiscard = true }
+            )
                 .navigationTitle(draft.isNew ? "Save an opportunity" : "Edit opportunity")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { confirmingDiscard = true }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save", action: save).disabled(model.storageBlocked)
+                        Button("Save", action: save).disabled(model.storageBlocked || conflict != nil)
                     }
                 }
         }
@@ -81,7 +98,7 @@ struct OpportunityEditorSheet: View {
         .confirmationDialog("Discard these changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
             Button("Discard changes", role: .destructive) { dismiss() }
             Button("Keep editing", role: .cancel) { }
-        } message: { Text("Your saved opportunity stays as it is.") }
+        } message: { Text("Unsaved edits in this window will be discarded. Your saved opportunities stay as they are.") }
         .terminalAppearance()
         #if os(macOS)
         .frame(minWidth: 360, idealWidth: 640, minHeight: 540, idealHeight: 780)
@@ -91,7 +108,7 @@ struct OpportunityEditorSheet: View {
     private func save() {
         do {
             let record = try draft.opportunity()
-            if model.saveOpportunity(record, isNew: initial.isNew) { dismiss() }
+            if model.saveOpportunity(record, replacing: initial.baseline) { dismiss() }
             else { errorMessage = model.issue?.message ?? "Your change could not be saved."; model.issue = nil }
         } catch {
             model.report("Opportunity was not saved", error.localizedDescription)
@@ -104,6 +121,7 @@ struct OpportunityEditorSheet: View {
 struct OpportunityEditorForm: View {
     @Binding var draft: OpportunityEditorDraft
     var errorMessage: String?
+    var returnToOpportunity: (() -> Void)?
 
     var body: some View {
         Form {
@@ -111,6 +129,9 @@ struct OpportunityEditorForm: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.circle")
                         .foregroundStyle(Palette.warning).accessibilityLabel("Could not save. \(errorMessage)")
+                    if let returnToOpportunity {
+                        Button("Return to opportunities…", action: returnToOpportunity)
+                    }
                 }
             }
             Section {

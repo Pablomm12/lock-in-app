@@ -16,12 +16,13 @@ private func careerRecord() -> CareerOpportunity {
         #expect(model.state.opportunities == nil)
         var record = careerRecord()
         record.nextActionDate = f.clock.date.addingTimeInterval(-86_400)
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         let id = record.id
         #expect(f.makeModel().opportunities == [record])
+        let baseline = record
         record.company = "Example Research"
         record.notes += "\nSecond note"
-        #expect(model.saveOpportunity(record, isNew: false))
+        #expect(model.saveOpportunity(record, replacing: baseline))
         for stage in OpportunityStage.allCases {
             #expect(model.setOpportunityStage(id: id, stage: stage))
             #expect(f.makeModel().opportunities.first?.stage == stage)
@@ -31,7 +32,8 @@ private func careerRecord() -> CareerOpportunity {
         #expect(model.opportunityActions.isEmpty)
         #expect(model.setOpportunityStage(id: id, stage: .saved))
         #expect(model.opportunityActions.first?.id == id)
-        #expect(model.deleteOpportunity(id: id))
+        let deletionReview = try #require(model.opportunities.first)
+        #expect(model.deleteOpportunity(reviewed: deletionReview))
         #expect(f.makeModel().state.opportunities == [])
     }
 }
@@ -48,9 +50,10 @@ private func careerRecord() -> CareerOpportunity {
         let focusBytes = try Data(contentsOf: f.focusURL)
         let xp = model.summary.totalXP
         let record = careerRecord()
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         #expect(model.setOpportunityStage(id: record.id, stage: .applied))
-        #expect(model.deleteOpportunity(id: record.id))
+        let deletionReview = try #require(model.opportunities.first)
+        #expect(model.deleteOpportunity(reviewed: deletionReview))
         #expect(model.summary.totalXP == xp)
         #expect(model.state.playBalance == play)
         #expect(model.focus.id == focus.id)
@@ -65,7 +68,7 @@ private func careerRecord() -> CareerOpportunity {
         try f.seed()
         let model = f.makeModel()
         let record = careerRecord()
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         #expect(model.importPlan(StudyPlan(title: "Another synthetic plan", tasks: [PlanTask(id: "new", title: "Sketch", track: .career, week: 1)])))
         #expect(model.opportunities == [record])
         model.logStudy(track: .career, taskID: nil, minutes: 15, note: "Synthetic")
@@ -78,7 +81,7 @@ private func careerRecord() -> CareerOpportunity {
         #expect(!exportedText.contains(f.directory.path))
         let selected = f.directory.appendingPathComponent("backup.json")
         try exported.write(to: selected)
-        #expect(model.deleteOpportunity(id: record.id))
+        #expect(model.deleteOpportunity(reviewed: record))
         model.prepareRestore(fileURL: selected)
         let draft = try #require(model.restoreDraft)
         #expect(draft.preview.current?.opportunityCount == 0)
@@ -92,15 +95,15 @@ private func careerRecord() -> CareerOpportunity {
     try withModelFixture { f in
         let model = f.makeModel()
         let record = careerRecord()
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         let bytes = try Data(contentsOf: f.stateURL)
         var invalid = record; invalid.role = " "
-        #expect(!model.saveOpportunity(invalid, isNew: false))
+        #expect(!model.saveOpportunity(invalid, replacing: record))
         #expect(!model.storageBlocked)
         #expect(model.notice == nil)
         #expect(model.opportunities == [record])
-        #expect(!model.saveOpportunity(record, isNew: true))
-        #expect(!model.saveOpportunity(careerRecord(), isNew: false))
+        #expect(!model.saveOpportunity(record, replacing: nil))
+        #expect(!model.saveOpportunity(careerRecord(), replacing: record))
         #expect(try Data(contentsOf: f.stateURL) == bytes)
         #expect(model.setOpportunityStage(id: record.id, stage: .preparing))
     }
@@ -111,7 +114,7 @@ private func careerRecord() -> CareerOpportunity {
     try withModelFixture { f in
         let model = f.makeModel()
         let record = careerRecord()
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         #expect(model.notice != nil)
         if failure == "missing" || failure == "directory" {
             try FileManager.default.removeItem(at: f.stateURL)
@@ -140,8 +143,8 @@ private func careerRecord() -> CareerOpportunity {
         let model = f.makeModel()
         var first = careerRecord(); first.nextActionDate = f.clock.date
         var second = careerRecord(); second.nextActionDate = f.clock.date.addingTimeInterval(86_400)
-        #expect(model.saveOpportunity(first, isNew: true))
-        #expect(model.saveOpportunity(second, isNew: true))
+        #expect(model.saveOpportunity(first, replacing: nil))
+        #expect(model.saveOpportunity(second, replacing: nil))
         let bytes = try Data(contentsOf: f.stateURL)
         #expect(model.opportunityActions.first?.id == first.id)
         f.clock.advance(86_400)
@@ -172,7 +175,7 @@ private func careerRecord() -> CareerOpportunity {
     try withSourceFixture { f, access in
         let model = AppModel(url: f.stateURL, now: { f.clock.date }, calendar: f.calendar, sourceAdapter: access.adapter)
         let record = careerRecord()
-        #expect(model.saveOpportunity(record, isNew: true))
+        #expect(model.saveOpportunity(record, replacing: nil))
         model.previewSourceConnection(to: access.url)
         let connection = try #require(model.sourcePreview)
         #expect(model.applySourcePreview(id: connection.id))

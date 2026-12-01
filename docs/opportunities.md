@@ -16,6 +16,10 @@ Bounds: 1,000 records; company 120 characters; role 160; next action 500; notes 
 
 `AppModel` remains serialized on MainActor. CRUD validates a proposed copy, then uses the existing atomic mutate/save path. An unsuccessful save retains the old visible records, clears success and pauses writes. Previously known missing saved data is protected rather than treated as first launch. Invalid editor input leaves the editor available for correction. Recovery and retry remain in Settings.
 
+All app windows share that model. Existing-record saves must provide the exact record captured when the editor opened; creation explicitly provides no baseline. If another window changes the same opportunity, a save is refused before writing, even when both actions share the same clock time. The editor retains its working copy and shows an inline explanation: copy any unsaved text you want to keep, choose **Return to opportunities…**, confirm discarding this window's edits, then open Edit on the latest record. A deleted record cannot be recreated by its old editor. Changes to other opportunities do not invalidate this edit and remain preserved.
+
+Deletion confirmation also retains the full record that was reviewed. Changed or removed content makes that confirmation stale: deletion is refused, saved bytes remain unchanged, and the user must review the current details and choose Delete again. Neither stale edits nor stale confirmations block otherwise valid storage or earn rewards.
+
 Snapshot import, connected-source refresh, study-progress reset, focus and League accounting preserve opportunities. The app never writes to imported Markdown. The independent source config stays outside records and exports. Records are private local content; cloud transport remains off.
 
 ## Export and reviewed restore
@@ -25,6 +29,8 @@ Private JSON exports include all opportunities, notes and evidence links, includ
 ## Evidence and remaining acceptance
 
 Synthetic automated regressions cover legacy nil/empty decoding, complete Codable roundtrips, bounds, unsafe links, invalid/future/duplicate data, CRUD, every stage, closed retention/reopening/deletion, relaunch, editor identity/cancellation, failed saves, disappearing saved files, import/reset/export/restore retention and clock/calendar ordering. The original 169 tests remain unchanged.
+
+The review follow-up adds six permanent regression tests for shared-model multi-window stage/evidence conflicts, changes at the same clock time, stale deletion, deleted editors, valid unchanged edits, creation identity and edits to other opportunities. All 191 tests pass (91 core + 100 app model). Four additional offscreen Paper/Night 360/880-point renders inspect the inline conflict state; the [narrow conflict editor](images/opportunity-conflict.png) is a representative synthetic capture.
 
 Inspect empty, populated, editor and detail layouts at 360/880 points in Paper/Night. The offscreen captures verify layout only. Native sheet/dialog interaction, keyboard/VoiceOver speech, live browser opening and iPhone runtime/Dynamic Type acceptance remain part of [#22](https://github.com/Pablomm12/lock-in-app/issues/22); generic Apple builds do not establish those results.
 
