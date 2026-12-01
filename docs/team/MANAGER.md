@@ -1,31 +1,33 @@
 # Lock In — Team HQ
 
-Use the conversation named **Lock In — Team HQ** for priorities, questions, feedback and requests to the development team. Worker chats are implementation rooms; you do not need to manage their individual transcripts. The user is the manager and the HQ coordinator owns planning, dependencies, reviews and integration.
+Use the conversation named **Lock In — Team HQ** for priorities, questions, feedback and requests to the development team. Worker chats are implementation rooms; the user does not need to reconstruct their transcripts. The user manages the team; HQ owns planning, file ownership, dependencies, reviews and integration.
 
-The [manager dashboard](https://github.com/Pablomm12/lock-in-app/issues/31) is the current status snapshot. [STATE.md](STATE.md) records durable engineering state, and [the role index](README.md) restores context in new chats. Check timestamps and live source before trusting a stale note.
+The [manager dashboard](https://github.com/Pablomm12/lock-in-app/issues/31) is the current report. [STATE.md](STATE.md) records durable engineering state; [the role index](README.md) restores context in new chats. Verify timestamps and live source before trusting an older note. Keep #31 open as the continuing dashboard.
 
-## What the dashboard must show
+## What HQ reports
 
-- Who is actively executing, completed, waiting on CI, stopped on quota, or blocked on the host/user.
-- What was merged and the exact verification evidence.
-- The next ready development task, its owner, and why it is next.
-- What only the user needs to test or decide, separately from work the team can continue.
-- A quota stop is a stop. A queued resume request is not proof an agent resumed.
+- Last-verified executors: working, completed, waiting on review/CI, provider-stopped or blocked on a specific host/user action.
+- Actual merged commit, reviewed PR/head, test/build evidence and the limits of that evidence.
+- The next ready development task, its owner and dependency gates.
+- Human-only setup/acceptance separately from work the team can continue.
+- Actual stops and pending resumption; a configured monitor or queued request is not proof execution occurred.
 
-## Continuous development agreement
+## Continued development and resource policy
 
-The user has authorized sustained development and polish for this personalized native app, following the agreed design, play rules and milestone backlog. HQ should keep the active development goal moving while resources allow, use scoped agents when useful, and continue independent work while a particular task waits on human acceptance. Preserve one issue/branch/PR, independent review, required checks and squash/stack discipline.
+The user authorizes sustained development and polish under the agreed native design, League rules and ordered backlog. HQ continues ordinary authorized Orca work, uses scoped workers when authorized and makes progress while human acceptance waits. Preserve one ticket/branch/PR, conventional commits, fetch/rebase, independent review, required checks and squash discipline.
 
-An hourly continuity monitor is configured separately from HQ and reuses one existing workspace/session. Its initial three scheduled attempts skipped before agent dispatch because its precheck could not resolve an executable; they are not successful continuations. The corrected private precheck uses an absolute executable and requires a fresh safe quota snapshot, explicit continuation permission and idle HQ before launching. Monitor run history remains the evidence of actual scheduled execution. The monitor inspects this project, updates the dashboard and may request continuation in HQ; it does not independently write product code, launch a second coordinator, or merge. It requires Orca/the host to be available. No credit purchase, account switch, model override or quota bypass is implied.
+The saved Goal control is still paused: the control API cannot resume it while an active writer is present. This does not withdraw authorization for ordinary Orca work and must not be presented as active automatic Goal turns. Keep Goal-control state separate from the last-verified agent state.
 
-The user's resource rule reserves at least 10% of the five-hour allowance for other work. A private guard reads Codex's native account usage without AI calls; it stops workers at 15% remaining to leave headroom for in-flight requests and checkpointing. Every meaningful coding/test batch requires a verified safe check. Unknown/blocked usage stops work. A reserve stop disables continuation and requires explicit user resumption even if the allowance later resets. Do not promise a numerical reserve from token counts or an old snapshot.
+The private availability watcher and hourly idle-only monitor are enabled under the latest policy. The precheck works under a minimal PATH and skips a busy HQ; successful scheduled continuation is still unobserved. The monitor may inspect status and request continuation in the existing HQ context; it must not become a competing coding coordinator or merge independently. Actual run history and executor inspection establish liveness, not configuration alone. Host/Orca availability is required; continuous execution is not guaranteed.
 
-If an executor stops: preserve its work, record the reason and last verified state, route a ready task to an available authorized executor or continue coordinator-owned integration, and identify any user action needed. Avoid repeated launches against an unchanged resource failure. Prefer one main conversation and reused monitoring context over a new chat for every check.
+The user removed the previous custom reserve. Use the canonical private availability guard before meaningful batches, honoring actual provider failures, unknown availability and any newer user pause. Do not introduce an additional percentage cutoff or automatically buy credits, switch accounts/models or bypass provider limits. Keep usage values, reset details, private settings/identifiers and local paths out of public reports. Preserve checkpoints and state the actual reason when execution stops; never claim a stopped worker is running or silently relaunch against an unchanged failure.
 
-## Human acceptance
+## Human acceptance and phone testing
 
-The team owns code, synthetic tests, reviews, CI, reproducible builds and technical follow-up. The user validates personal fit: real-plan workflow, design/tone, League allowance behavior and daily usefulness. [Issue #22](https://github.com/Pablomm12/lock-in-app/issues/22) tracks live Mac/iPhone dialogs, keyboard/VoiceOver, runtime text scaling and signed sandbox/device checks. Agents can perform synthetic GUI checks when the host permits them; compiled/offscreen evidence does not substitute for runtime acceptance.
+The team owns source, synthetic tests, independent review, CI, reproducible builds and technical follow-up. The user validates personal fit: real-plan workflow, tone/design, League behavior and daily usefulness. [#22](https://github.com/Pablomm12/lock-in-app/issues/22) tracks live Mac/iPhone dialogs, keyboard/VoiceOver, text scaling and signed sandbox/device checks; keep it open until runtime evidence is accepted. Compilation and offscreen renders are not interaction acceptance.
 
-Account/signing decisions and any provider credit purchase remain with the user. If a cap prevents execution, wait for availability or manage the plan, then say **“Resume Lock In in Team HQ.”** The main coordinator should explain what remains and continue ready work without requiring the user to reconstruct worker chats.
+Use [PHONE-TESTING.md](../PHONE-TESTING.md) for the physical-phone path: open the project with **LockIn-iOS**, select the intended **Team** and **phone**, complete Trust/Developer Mode or a specific device-support prompt as needed, then **Run** and follow the synthetic smoke checks. One phone was discoverable, but signing identity/profile/team were unverified. Generic Simulator compilation, unsigned physical compilation, signing, installation and interactive testing are separate stages; no successful component setup or installation is claimed. Simulator repair is not automatically a physical-phone prerequisite. Account/signing/device decisions remain owner-operated.
 
-New-chat recovery prompt: **“Read AGENTS.md, docs/team/MANAGER.md, docs/team/STATE.md and docs/team/COORDINATOR.md. Take over Team HQ, inspect the live dashboard/source/agents, and continue the highest ready item.”**
+Native five-tab study/play behavior and local atomic JSON remain the delivered base; Mac read-only source reconnect and reviewed restore are integrated. Career PR #37 has passed independent re-review but remains unmerged; migration, remote sync, private GitHub import and native extensions are not delivered. Human acceptance does not freeze independent implementation; follow [the ordered backlog](../SPRINTS.md) and [STATE.md](STATE.md) for current integration status.
+
+New-chat recovery prompt: **“Read AGENTS.md, docs/team/MANAGER.md, docs/team/STATE.md and docs/team/COORDINATOR.md. Take over Team HQ, inspect the live dashboard/source/agents, and continue the highest ready item under the current user policy.”**
